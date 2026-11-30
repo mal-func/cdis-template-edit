@@ -57,11 +57,11 @@ case "$BACKEND_STACK" in
 esac
 
 echo "==> Bringing up bootstrap stack (HTTP-only, ACME challenge webroot)..."
-docker compose -f compose.production.yaml -f compose.https-init.yaml \
+docker compose "${COMPOSE_FILES[@]}" -f compose.https-init.yaml \
   --env-file .env.production --env-file current-versions.env up -d reverse-proxy
 
 echo "==> Requesting certificate for $DOMAIN..."
-docker compose -f compose.production.yaml -f compose.https-init.yaml \
+docker compose "${COMPOSE_FILES[@]}" -f compose.https-init.yaml \
   --env-file .env.production --env-file current-versions.env run --rm certbot \
   "certbot certonly --webroot -w /var/www/certbot -d $DOMAIN --email $EMAIL --agree-tos --non-interactive"
 
@@ -79,7 +79,7 @@ DOMAIN="$DOMAIN" envsubst '${DOMAIN}' \
 echo "DOMAIN=$DOMAIN" > .env.https
 
 echo "==> Switching to steady-state HTTPS stack..."
-docker compose -f compose.production.yaml -f compose.https.yaml \
+docker compose "${COMPOSE_FILES[@]}" -f compose.https.yaml \
   --env-file .env.production --env-file .env.https --env-file current-versions.env up -d
 
 echo "==> Verifying https://$DOMAIN/health ..."
