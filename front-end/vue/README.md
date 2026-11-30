@@ -1,54 +1,67 @@
-# CDIS Vue frontend
+# Vue frontend
 
-This is the Vue 3 + TypeScript alternative frontend for the CDIS engineering template. It consumes the same Express API as `front-end/react/`; it does not introduce a second backend or change the API contract.
+This directory contains the alternative CDIS frontend implementation: Vue 3, TypeScript and Vite. It is selected with the `vue` frontend ID in `cdis-template.json`. It is designed to consume the same versioned API contract as the React frontend and can be paired with either declared backend: Express or FastAPI.
 
 ## Stack
 
 - Vue 3, TypeScript, Vite and Vue Router
-- Pinia for session state
-- TanStack Vue Query for server state and cache invalidation
-- Axios with cookie credentials, CSRF headers and coordinated refresh-token rotation
-- Zod for client-side form validation
-- ECharts for graphs and charts
-- Leaflet for the India district maps
+- Pinia for client/session state
+- TanStack Vue Query for server state
+- Axios with cookie credentials, CSRF headers and refresh handling
+- Zod for client-side validation
+- ECharts and Leaflet
+- ESLint and Vitest
 
-## Local development
+## Local setup
 
-```sh
+Start the MySQL development service from the repository root when required by the selected backend:
+
+```bash
+docker compose -f deployment/compose/compose.dev.yaml up -d --wait
+```
+
+Then, from this directory:
+
+```bash
+npm ci
 cp .env.example .env
-npm install
 npm run dev
 ```
 
-Set `VITE_API_BASE_URL` to the Express API base URL (including its `/api/v1` prefix). The backend must allow credentialed CORS requests from the Vite origin.
+The Vite development server defaults to `http://localhost:5173`. Set `VITE_API_BASE_URL` to the selected backend API base URL, normally `http://localhost:4000/api/v1` for local host-based development. Configure the backend to allow credentialed CORS requests from the frontend origin.
 
-## Docker / Compose
+All `VITE_` variables are public build-time values. Do not place secrets in them.
 
-The Vue Dockerfile serves the built SPA through Nginx. To use it with the existing local Compose stack, set the build-context override in `deployment/compose/.env`:
+## Quality checks
 
-```dotenv
-FRONTEND_BUILD_CONTEXT=../../front-end/vue
-```
-
-Then build and start the same Compose services from the repository root:
-
-```sh
-docker compose -f deployment/compose/compose.yaml build frontend
-docker compose -f deployment/compose/compose.yaml up -d
-```
-
-The existing Apache reverse proxy and Express backend remain unchanged.
-
-## Checks
-
-```sh
+```bash
 npm run lint
 npm test
 npm run build
 ```
 
-The Vue app deliberately shares API endpoints and the backend's cookie-based authentication model with the React frontend. Access control in the router and UI is a usability layer; the Express backend remains the security boundary and must enforce permissions itself.
+`npm run build` runs `vue-tsc` and Vite. The production output is written to `dist/`.
 
-## Feature coverage
+## Docker and integrated deployment
 
-The Vue app includes login/registration, session restoration, silent refresh, permission-gated routes, dashboard map visualizations, charts, graphs, searchable/sortable/paginated tables, user listing/role assignment and account settings. The included unit tests cover form schemas, permission checks and map tier/color helpers. Component, integration and browser E2E parity still need to be added and run before calling the two frontends fully verified equivalents.
+The Vue Dockerfile builds the SPA and serves it with Nginx. The local Compose stack defaults to React; select Vue by setting this in `deployment/compose/.env`:
+
+```dotenv
+FRONTEND_BUILD_CONTEXT=../../front-end/vue
+```
+
+Then run the deployment stack from `deployment/` using the commands in the [deployment guide](../../deployment/README.md). The production Vue overlay uses `FRONTEND_IMAGE_VUE` and the selected frontend version.
+
+## Feature coverage and parity
+
+The Vue implementation includes authentication and registration, session restoration, permission-aware navigation, dashboard map visualizations, charts, graphs, tables, user/role management and account settings. The Vue + Express and Vue + FastAPI browser integration combinations are defined in `.github/workflows/four-stack-e2e.yml`. Review the latest workflow results before treating a particular commit as validated.
+
+Frontend route guards are a usability layer only. The backend remains responsible for enforcing authorization.
+
+## Related documentation
+
+- [Template overview](../../README.md)
+- [React frontend](../react/README.md)
+- [Express backend](../../back-end/express/README.md)
+- [FastAPI backend](../../back-end/fastapi/README.md)
+- [Deployment and integration tests](../../deployment/README.md)
