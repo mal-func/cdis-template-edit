@@ -1,240 +1,113 @@
-# CDIS Deployment
+# CDIS deployment
 
-Deployment topology, reverse proxy, deploy tooling, and end-to-end tests for the CDIS Engineering Template. This folder contains no application source.
+This directory contains the Docker Compose stacks, Apache reverse proxy, deployment/rollback scripts and Playwright end-to-end suite for the canonical modular CDIS template. It supports the selectable React/Vue frontends and Express/FastAPI backends.
 
-- In the **CDIS Template monorepo** (the canonical repo), this is `deployment/`, next to `back-end/` and `front-end/`.
-- It's also exported as the standalone [`cdis-deployment`](https://github.com/WorkGaurav1/cdis-deployment) repo, alongside [`cdis-frontend`](https://github.com/WorkGaurav1/cdis-frontend) and [`cdis-backend`](https://github.com/WorkGaurav1/cdis-backend). Differences for the standalone repo are called out below.
+## Stack selection
 
-It owns: Docker Compose orchestration, the reverse proxy, deployment scripts, and the Playwright end-to-end suite (which validates the *integrated* system — browser → frontend → backend → database — not either app in isolation).
+| Frontend | Backend | Local Compose selection | Production selection |
+|---|---|---|---|
+| React | Express | Base `compose.yaml` | Base `compose.production.yaml` |
+| React | FastAPI | Add `compose.fastapi.yaml` | Add `compose.production.fastapi.yaml` |
+| Vue | Express | Set `FRONTEND_BUILD_CONTEXT=../../front-end/vue` | Add `compose.production.vue.yaml` |
+| Vue | FastAPI | Vue build-context override plus `compose.fastapi.yaml` | Add both production overlays |
 
----
+The canonical manifest declares all four pairings. The CI workflows cover React + Express in the main workflow, React + FastAPI in `fastapi-backend.yml`, and Vue + Express / Vue + FastAPI in `four-stack-e2e.yml`. Check the latest run results; a workflow definition alone is not evidence that a run passed.
 
-## Architecture
+## Compose files
 
-```text
-Internet
-   │
-   ▼
-Reverse Proxy (Apache httpd, single public origin)
-   ├── /api/*, /health  ──▶  backend container  ──▶  Prisma / SQLAlchemy  ──▶  MySQL
-   └── /*               ──▶  frontend container (static build)
-```
+- `compose/compose.dev.yaml`: MySQL development database only, exposed on `127.0.0.1:3308` for host-run applications.
+- `compose/compose.yaml`: local integrated stack, defaulting to React + Express; the reverse proxy is exposed on `127.0.0.1:8080`.
+- `compose/compose.fastapi.yaml`: local FastAPI backend and Alembic/seed job overlay.
+- `compose/compose.production.yaml`: production base stack using pinned image versions.
+- `compose/compose.production.vue.yaml`: production Vue frontend image overlay.
+- `compose/compose.production.fastapi.yaml`: production FastAPI backend and migration overlay.
+- `compose/compose.https-init.yaml` and `compose/compose.https.yaml`: certificate bootstrap and steady-state HTTPS overlays.
 
-Frontend and backend share one public origin — the frontend is built with `VITE_API_BASE_URL=/api/v1` (a **relative** path), and the proxy routes `/api/*` to the backend container internally. The browser only ever talks to one origin: no CORS, and cookies (access/refresh/CSRF) work exactly as same-site cookies should. The backend runs with `TRUST_PROXY_HOPS=1` so it sees each client's real IP through the proxy.
+Compose's `migrate` service is a one-off job; `docker compose up` does not run it automatically. The `e2e-up.sh` and `deploy.sh` scripts invoke it explicitly.
 
-MySQL has no published port in these stacks — only the backend (and the one-off `migrate` job) can reach it, over the internal Docker network.
+## Local integrated stack
 
----
-
-## Repository structure
-
-```text
-compose/
-├── compose.dev.yaml           dev database only (MySQL on 127.0.0.1:3308) for running the apps on the host
-├── mysql-init/                creates the cdis_test database on the dev MySQL's first start
-├── compose.yaml               local full stack — builds React + Express by default
-├── compose.fastapi.yaml       overlay to select the FastAPI backend
-├── compose.production.yaml    production — pulls pinned React/Express images by commit SHA
-├── compose.production.vue.yaml     production Vue frontend overlay
-├── compose.production.fastapi.yaml production FastAPI backend + Alembic overlay
-├── compose.https-init.yaml    HTTPS bootstrap overlay (certificate issuance)
-└── compose.https.yaml         steady-state HTTPS overlay
-
-reverse-proxy/apache/
-├── httpd.conf                 routing: /api/* and /health -> backend, /* -> frontend
-└── httpd.tls.conf.template    TLS version, rendered by setup-https.sh
-
-scripts/
-├── e2e-up.sh                  build + start the local stack, migrate + seed
-├── deploy.sh                  pull, migrate, switch, health-check (production)
-├── rollback.sh                redeploy the previous version pair
-├── resolve-failed-migration.sh  unblock deploys after a failed migration
-├── health-check.sh            probe any running environment
-└── setup-https.sh             one-time Let's Encrypt + TLS switch
-
-e2e/                           Playwright suite — see Testing below
-
-env/
-└── production.env.example     every variable the stacks need; never commit real values
-```
-
-The Express base stacks use Prisma migrations and seed data in their one-off `migrate` service (`tools` profile). The local `compose.fastapi.yaml` overlay replaces that command with `alembic upgrade head && python -m app.seed`. `up` never starts the migration job; run it explicitly with `docker compose run --rm migrate`. Seed-only secrets (`SEED_ADMIN_PASSWORD`) are passed to that job only — never to the long-running backend.
-
----
-
-## Local verification stack
+From this directory, create the local environment file and fill in the required values from `env/production.env.example`:
 
 ```bash
 cp env/production.env.example compose/.env
-# fill in DB_PASSWORD, DB_ROOT_PASSWORD, JWT_ACCESS_SECRET (e.g. openssl rand -hex 32)
+```
 
+Set `PUBLIC_ORIGIN=http://localhost:8080`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` and a unique local `JWT_ACCESS_SECRET`. The example file includes development-safe placeholders; do not use those placeholders for a real deployment.
+
+Start the default React + Express stack:
+
+```bash
 ./scripts/e2e-up.sh
 ```
 
-This builds the selected backend and frontend images, starts MySQL + backend + frontend + reverse proxy, waits for `/health`, then runs the `migrate` job. Express is the default. To use FastAPI with the same React frontend and shared browser tests, run `CDIS_BACKEND=fastapi ./scripts/e2e-up.sh` instead. The FastAPI overlay switches the backend image, async database URL, migration command and seed command; the base Compose file remains unchanged. The app is at `http://localhost:8080` (loopback only).
-
-The local stack always has an admin: `SEED_ADMIN_*` default to the E2E suite's `e2e-admin@example.com` / `e2e-admin-password`. That password is public, which is why this stack binds to `127.0.0.1` only — don't expose it.
-
-**Generated projects:** the CDIS CLI writes `compose/.env` with the selected frontend/backend build contexts. Run Compose from `deployment/` with `--env-file compose/.env`; for FastAPI it also adds `-f compose/compose.fastapi.yaml`. The generated root README contains the exact command for the selected combination. The CLI also writes the selected `FRONTEND_STACK` and `BACKEND_STACK` into `env/production.env.example`; after copying it to `compose/.env.production`, `scripts/deploy.sh` uses those values by default. Explicit third/fourth script arguments override them.
-
-Build contexts default to `../../back-end/express` and `../../front-end/react` in the monorepo. **Standalone `cdis-deployment`:** clone `cdis-backend` and `cdis-frontend` next to it and set, in `compose/.env`:
+Start React + FastAPI instead:
 
 ```bash
-BACKEND_BUILD_CONTEXT=../../cdis-backend
-FRONTEND_BUILD_CONTEXT=../../cdis-frontend
+CDIS_BACKEND=fastapi ./scripts/e2e-up.sh
 ```
 
-To tear down: `docker compose -f compose/compose.yaml down` (add `-v` to also drop the MySQL volume).
+To use Vue, add `FRONTEND_BUILD_CONTEXT=../../front-end/vue` to `compose/.env` before running the script. Combine that with `CDIS_BACKEND=fastapi` for Vue + FastAPI. The script builds the selected images, starts MySQL/backend/frontend/reverse proxy, waits for `/health`, then runs the migration and seed job. The application is available at `http://localhost:8080`.
 
-**MySQL only applies `MYSQL_PASSWORD`/`MYSQL_ROOT_PASSWORD` when it initializes a brand-new, empty data volume** — changing them in `compose/.env` later does nothing, and the app then fails to authenticate (`P1000`). `down -v` (or delete the `cdis_mysql-data` volume) and start fresh. Never do that to real data without a backup.
+The local stack seeds a known E2E admin by default. It binds to loopback only; do not expose it to an untrusted network. To stop the stack, run the matching `docker compose ... down` command from this directory; add `-v` only when you intentionally want to remove the local database volume.
 
----
+## Production configuration
 
-## Production stack
+Copy `env/production.env.example` to `compose/.env.production` on the deployment host and configure real values. Important settings include:
 
-Pulls pinned images instead of building from source — build once in CI, deploy that exact artifact. Never `docker compose ... up --build` on the server, and never `up` by hand (that would skip migrations): always `deploy.sh`.
+- `PUBLIC_ORIGIN`, database credentials and a unique `JWT_ACCESS_SECRET`.
+- `FRONTEND_IMAGE` and `BACKEND_IMAGE` for the default React and Express images.
+- `FRONTEND_IMAGE_VUE` when deploying Vue.
+- `BACKEND_IMAGE_FASTAPI` when deploying FastAPI.
+- Optional `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` for initial admin creation.
+- Optional `ALLOW_SELF_REGISTRATION` (production defaults to false) and `HTTP_PORT`.
 
-**One-time server setup:**
+The CI `publish` job publishes images to GHCR after the validation jobs pass on a push to `main`. It publishes separate images for React, Vue, Express and FastAPI, tagged with the commit SHA and `main`. Configure the image repository names in `.env.production` to match the published packages. If packages are private, authenticate the server to GHCR with read access.
 
-```bash
-cp env/production.env.example compose/.env.production
-```
+## Deploy and rollback
 
-Fill in real values:
-
-| Variable | Notes |
-|---|---|
-| `PUBLIC_ORIGIN` | e.g. `https://app.example.com` |
-| `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_ACCESS_SECRET` | long random values, unique to this server |
-| `FRONTEND_IMAGE`, `BACKEND_IMAGE` | React and Express image repositories without a tag — the monorepo CI prints them |
-| `FRONTEND_IMAGE_VUE`, `BACKEND_IMAGE_FASTAPI` | Vue and FastAPI image repositories without a tag — required only for those stack choices |
-| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | creates your first admin on the first deploy; safe to leave in (never changes an existing password) or delete afterwards |
-| `ALLOW_SELF_REGISTRATION` | optional, default `false` — with it off, the seeded admin is currently the only way to get an account |
-| `HTTP_PORT` | optional, default `80` |
-
-If the images are private (GHCR's default), log the server in once: `docker login ghcr.io` with a token that can read packages. Then deploy (next section).
-
----
-
-## Deploying and rolling back
+Run from this directory after configuring `compose/.env.production`:
 
 ```bash
 ./scripts/deploy.sh <frontend-version> <backend-version> [react|vue] [express|fastapi]
-# e.g. ./scripts/deploy.sh 22fdf43... 22fdf43... vue fastapi
+./scripts/rollback.sh
 ```
 
-It selects the production overlays for the requested frontend/backend, then:
+Use immutable image tags, preferably the same commit SHA for frontend and backend when deploying a single template revision. The script selects the required production overlays, pulls images, runs the backend migration/seed job before switching traffic, records the previous version pair, starts the new stack and performs health checks. A failed migration aborts before the running application is switched.
 
-1. pulls both images;
-2. runs the new backend image's `migrate` job — migrations, then the seed. **If this fails, it stops: the old version keeps serving and nothing is recorded;**
-3. records what was live (`compose/current-versions.env` → `previous-versions.env`) and switches the stack;
-4. polls `/health` for up to a minute (`HEALTH_CHECK_URL` overrides; `https://<domain>` once HTTPS is on) and exits non-zero on failure, pointing at rollback.
-
-Migrations run while the previous version is still serving, so they must be backward-compatible with it (see `docs/development/adding-a-db-change.md` in the template repo).
-
-```bash
-./scripts/rollback.sh   # re-deploys whatever was live immediately before the last deploy.sh run
-```
-
-Rollback deliberately does not rerun migrations or attempt a schema downgrade. The database remains at its current revision, so migrations must be backward-compatible with the previous application version; verify this before relying on rollback.
-
-**If a migration fails**, Prisma records it and refuses all later deploys with `P3009`. MySQL can't roll DDL back, so first check which statements of that migration did apply and undo them (or make the fixed migration tolerate them). Then:
-
-```bash
-./scripts/resolve-failed-migration.sh <migration-name>   # the name is in deploy.sh's error output
-```
-
-and deploy a fixed version.
-
-For an ad-hoc check against any running environment, without touching deploy state:
-
-```bash
-./scripts/health-check.sh                      # defaults to http://localhost
-./scripts/health-check.sh https://app.example.com
-```
-
-It checks backend `/health` (200), frontend `/` (200), and unauthenticated `/api/v1/auth/me` (expects 401 specifically — a 200 there would mean auth is broken open). Every successful `deploy.sh` now runs this full smoke check after its initial health poll, using HTTP or HTTPS according to the server's HTTPS configuration.
-
-Verified end to end against a throwaway local registry: first deploy onto an empty database, an upgrade carrying a migration, rollback, a deliberately broken migration (aborted, old version kept serving with health 200 throughout), the resulting `P3009`, recovery with `resolve-failed-migration.sh`, and a clean redeploy.
-
----
+Rollback restores the previous image versions and stack selection; it does not downgrade the database schema. Migrations must therefore remain backward-compatible with the previously deployed application version. Review the migration and rollback procedure before using it with production data.
 
 ## HTTPS
 
-One-time setup, once a domain resolves to this server on port 80 and a first HTTP deploy has run:
+`scripts/setup-https.sh` bootstraps Let's Encrypt certificates and switches the Compose stack to the HTTPS overlay. It requires a real domain pointing to the host and inbound HTTP access for the ACME challenge. After setup, retain `compose/.env.https`; deployment and rollback scripts include the HTTPS overlay when that file exists. Certificate renewal is an operator responsibility; follow the renewal commands and prerequisites in the script and review them for your host.
+
+## CI and continuous deployment
+
+- `.github/workflows/ci.yml` runs the primary React + Express checks and E2E, validates Vue and FastAPI, then publishes all four implementation images on `main` after validation succeeds.
+- `.github/workflows/fastapi-backend.yml` runs the React + FastAPI browser integration.
+- `.github/workflows/four-stack-e2e.yml` runs the Vue + Express and Vue + FastAPI browser integrations.
+- `.github/workflows/deploy.yml` is optional continuous deployment. It is disabled unless the repository variable `DEPLOY_ENABLED` is set to `true`, and it requires a configured self-hosted runner on the deployment host. Repository variables `DEPLOY_FRONTEND_STACK` and `DEPLOY_BACKEND_STACK` select the default automatic deployment stack.
+
+CI and deployment configuration being present does not mean a production server or self-hosted runner is already configured. Real deployment also requires host setup, secrets, registry access, DNS/TLS and operational monitoring.
+
+## E2E tests
+
+The Playwright suite in `e2e/` tests the integrated browser-to-API flow against a running stack. Install its dependencies and browser from this directory:
 
 ```bash
-./scripts/setup-https.sh app.example.com you@example.com
+npm ci
+npx playwright install chromium
+npm run test:e2e
 ```
 
-This brings up the HTTP-only bootstrap stack (`compose.https-init.yaml`), obtains a certificate via `certbot`'s webroot method (Let's Encrypt fetches `http://<domain>/.well-known/acme-challenge/...` from the internet — the domain must already point here), renders `reverse-proxy/apache/httpd.tls.conf.template` into `reverse-proxy/apache/httpd.conf` with `envsubst`, switches to the steady-state TLS stack (`compose.https.yaml`, port 443 + HTTP→HTTPS redirect), and writes `compose/.env.https`.
+Bring up the appropriate stack first with `./scripts/e2e-up.sh`. The suite uses `E2E_BASE_URL` (default `http://localhost:8080`) and the seeded admin credentials configured in the environment. See `e2e/` and `playwright.config.ts` for the exact test coverage and configuration.
 
-**`compose/.env.https` is what keeps HTTPS on**: `deploy.sh` (and therefore CD and `rollback.sh`) includes `compose.https.yaml` whenever it exists. Don't delete it on an HTTPS server — a deploy without the overlay would recreate the proxy without its certificates.
+## Related documentation
 
-Why `envsubst` on the host rather than container-side templating: Compose *appends* `volumes:` lists across `-f` files rather than replacing them, so an overlay can't cleanly swap which file is mounted at `/usr/local/apache2/conf/httpd.conf`. After this runs, `reverse-proxy/apache/httpd.conf` on the server holds server-local TLS config — don't `git pull` over it without re-running the substitution.
-
-Certificates expire after 90 days. Renew periodically (e.g. monthly via cron):
-
-```bash
-cd compose
-docker compose -f compose.production.yaml -f compose.https.yaml \
-  --env-file .env.production --env-file .env.https --env-file current-versions.env \
-  run --rm certbot certbot renew
-docker compose -f compose.production.yaml -f compose.https.yaml \
-  --env-file .env.production --env-file .env.https --env-file current-versions.env \
-  restart reverse-proxy
-```
-
-Verified: the rendered TLS config passes Apache's `httpd -t`, and the overlays merge cleanly over `compose.production.yaml`. Real Let's Encrypt issuance isn't verified yet — it needs a public domain and server.
-
----
-
-## Automated deploys (CD)
-
-**Monorepo** (`.github/workflows/deploy.yml` at the repo root): after CI — including its `publish` job — succeeds on `main`, it deploys that commit (the same SHA for both images) with `scripts/deploy.sh`. It can also be run by hand (Actions → Deploy → Run workflow) with specific versions; a blank input keeps whatever is live on that side.
-
-The job runs on a **self-hosted runner registered on the production server itself** — no SSH key in GitHub secrets, no inbound SSH from GitHub's IP ranges. The runner should run as a low-privilege user in the `docker` group.
-
-One-time setup, once the server exists:
-
-1. **Register the runner** — Settings → Actions → Runners → New self-hosted runner, follow GitHub's `./config.sh` command on the server, then install it as a service (`sudo ./svc.sh install && sudo ./svc.sh start`). It must be runner v2.327.1 or newer — the workflows use Node 24 actions.
-2. **Create `deployment/compose/.env.production`** inside the runner's checkout of the repo (see Production stack). The workflow checks out with `clean: false`, so this and the version files survive between runs.
-3. **Choose the automatic deployment stack (optional)** — set repository variables `DEPLOY_FRONTEND_STACK` to `react` or `vue`, and `DEPLOY_BACKEND_STACK` to `express` or `fastapi`. They default to `react` and `express`; manual workflow dispatch can override them for one deployment.
-4. **Turn it on** — set the repository variable `DEPLOY_ENABLED` to `true` (Settings → Secrets and variables → Actions → Variables). Until then the workflow skips, rather than queueing jobs for a runner that doesn't exist.
-
-**Standalone repos:** `cdis-frontend`/`cdis-backend`'s own CI publish their images and fire a `repository_dispatch` at `cdis-deployment`, whose own `.github/workflows/deploy.yml` fills in the other app's version from `current-versions.env`. Those workflows live only in the standalone repos (the export never copies `.github/`); see their READMEs.
-
----
-
-## Testing
-
-The Playwright suite in `e2e/` drives a real browser against whatever's running at `E2E_BASE_URL` (default `http://localhost:8080`, the local stack). It doesn't manage its own environment:
-
-```bash
-./scripts/e2e-up.sh     # bring the environment up first
-npm run test:e2e        # then run the suite
-
-# or against any other running environment:
-E2E_BASE_URL=https://staging.example.com E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... npm run test:e2e
-```
-
-Coverage: registration through the Register page, login (success + wrong credentials), session persistence across a reload, logout (and that the backend session is really revoked), sidebar and account-menu navigation to every page, the permission-gated `/forbidden` redirect, the 404 catch-all, and role assignment (the seeded admin grants a role in the UI and the other user's existing session gains access without signing in again). The suite registers its own users, so the target needs `ALLOW_SELF_REGISTRATION=true`, and it signs in as the seeded admin.
-
-This is a baseline suite — one representative path per concern. Deeper behaviour is covered by each app's unit/component/integration tests.
-
----
-
-## What's not here yet
-
-- A real production server — configuration and local/CI checks are verified, but the deploy workflow and full smoke checks have not yet been exercised on a publicly reachable production host
-- A registered self-hosted runner (needs the server) — `deploy.yml` is written, linted and its version resolution tested, but not yet run for real
-- Real Let's Encrypt issuance (needs the domain + server)
-
----
-
-## References
-
-- Docker Compose — https://docs.docker.com/compose/
-- Apache httpd (mod_proxy/mod_ssl) — https://httpd.apache.org/docs/2.4/
-- Prisma Migrate in production — https://www.prisma.io/docs/orm/prisma-client/deployment/deploy-database-changes-with-prisma-migrate
-- Playwright — https://playwright.dev
+- [Template overview](../README.md)
+- [React frontend](../front-end/react/README.md)
+- [Vue frontend](../front-end/vue/README.md)
+- [Express backend](../back-end/express/README.md)
+- [FastAPI backend](../back-end/fastapi/README.md)
+- [Deployment standards](../docs/standards/deployment.md)
+- [Docker standards](../docs/standards/docker.md)
