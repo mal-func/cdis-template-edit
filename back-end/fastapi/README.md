@@ -1,64 +1,99 @@
 # FastAPI backend
 
-This directory contains the Python alternative to the default Express backend. It is selected with the `fastapi` backend ID in `cdis-template.json`. It implements the shared versioned API contract used by the React and Vue frontends, including authentication, role/permission behavior and demonstration endpoints.
+The alternative CDIS backend implementation: Python 3.12+, FastAPI, SQLAlchemy and Alembic. It is located at **back-end/fastapi/** and implements the same versioned API contract as the Express backend so either React or Vue can use it.
 
 ## Stack
 
-- Python 3.12+ and FastAPI
-- Pydantic Settings
-- SQLAlchemy 2 async ORM with MySQL through `asyncmy`
+- Python 3.12+
+- FastAPI and Pydantic Settings
+- SQLAlchemy 2 async ORM with MySQL through asyncmy
 - Alembic migrations
-- JWT access cookies and hashed, rotating opaque refresh tokens
+- JWT access tokens, bcrypt password hashes and SHA-256-hashed opaque refresh tokens
 - CSRF double-submit cookies, account lockout, rate limiting and security headers
 - Pytest and Ruff
 
 ## Local setup
 
-Start the MySQL development service from the repository root:
+Start the local MySQL service from the repository root:
 
-```bash
+~~~bash
 docker compose -f deployment/compose/compose.dev.yaml up -d --wait
-```
+~~~
 
-Then, from this directory:
+Then create and activate a virtual environment in **back-end/fastapi**.
 
-```bash
+macOS/Linux:
+
+~~~bash
+cd back-end/fastapi
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+~~~
+
+Windows PowerShell:
+
+~~~powershell
+cd back-end/fastapi
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+~~~
+
+Install the project and development dependencies, then configure the environment:
+
+~~~bash
+python -m pip install -e ".[dev]"
 cp .env.example .env
+~~~
+
+In **.env**, set JWT_ACCESS_SECRET to a unique random value of at least 32 characters. The example DATABASE_URL points to the local MySQL service on port 3308. Set CORS_ORIGIN to the frontend's origin.
+
+Apply migrations, seed the database and start the API:
+
+~~~bash
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload --port 4000
-```
+~~~
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. The API listens on port `4000`; interactive OpenAPI documentation is available at `/docs`.
+Interactive API documentation is available at http://localhost:4000/docs.
 
-Set `CORS_ORIGIN` to the selected frontend origin and replace `JWT_ACCESS_SECRET` with a unique random value of at least 32 characters. The example file documents the available environment variables.
+## API and security behaviour
 
-## Migrations, seed and tests
+The implementation provides the CDIS health, authentication, user, role and demo endpoints. Success and error response envelopes, cookie names and paths, CSRF header, permission keys and safe-user response shape are intended to match Express.
 
-- `alembic upgrade head` applies the committed database migrations.
-- `python -m app.seed` idempotently seeds roles, permissions, optional initial-admin data and synthetic demonstration data.
-- `pytest` runs the backend tests.
-- `ruff check .` runs lint checks.
-- `ruff format .` is available when Ruff formatting is enabled for the project; the base template does not add a `[tool.ruff.format]` section by default.
+Access tokens are stored in httpOnly cookies. Refresh tokens are random opaque values stored as SHA-256 hashes and rotated on refresh; reuse of a revoked refresh token revokes the user's active sessions. The refresh cookie is scoped to the authentication API path. The readable CSRF cookie must be echoed in X-CSRF-Token for protected state-changing requests.
 
-## API compatibility
+SlowAPI's default in-memory rate-limit storage is suitable only for a single-process deployment. Multi-worker or multi-instance deployments need shared rate-limit storage or an upstream gateway policy. Configure TRUST_PROXY_HOPS only for proxies you control.
 
-The implementation provides the health, authentication, user, role and demo API routes documented in the routers under `app/routers/`. Success and error response envelopes, cookie behavior, CSRF header and permission keys are intended to match Express. The shared browser integration workflows exercise React + FastAPI and Vue + FastAPI; inspect their latest results for the commit being evaluated.
+## Commands and tests
 
-## Deployment status and operational cautions
+Run these from **back-end/fastapi**:
 
-FastAPI has a Dockerfile, a local Compose overlay (`deployment/compose/compose.fastapi.yaml`), a production Compose overlay (`deployment/compose/compose.production.fastapi.yaml`), and a dedicated GHCR image publishing step in the root CI workflow. The deployment script selects the FastAPI production overlay when `fastapi` is selected. This means the repository contains a production deployment path; it does not by itself prove that a live production server has been configured or deployed.
+~~~bash
+pytest
+ruff check .
+ruff format --check .   # only when Ruff formatting was enabled
+alembic upgrade head
+python -m app.seed
+~~~
 
-SlowAPI's default in-memory rate-limit storage is suitable only for a single-process deployment. Use shared storage or an upstream gateway policy for multi-worker or multi-instance production. Set `TRUST_PROXY_HOPS` only to the number of trusted proxies in front of the app. Review secrets, TLS, database backups and migration compatibility before production use.
+Ruff formatting is optional in the generated project. The CLI can add the Ruff format configuration when the user selects that option.
 
-## Related documentation
+## Compose and production deployment
 
-- [Template overview](../../README.md)
-- [Express backend](../express/README.md)
-- [React frontend](../../front-end/react/README.md)
-- [Vue frontend](../../front-end/vue/README.md)
-- [Deployment](../../deployment/README.md)
-- [Security standards](../../docs/standards/security.md)
+The local integrated stack uses **deployment/compose/compose.fastapi.yaml** as an overlay:
+
+~~~bash
+cd deployment
+CDIS_BACKEND=fastapi ./scripts/e2e-up.sh
+~~~
+
+The canonical CI publish job builds and publishes a FastAPI image. The production FastAPI overlay is **deployment/compose/compose.production.fastapi.yaml** and uses BACKEND_IMAGE_FASTAPI from **deployment/compose/.env.production**. The same publish job also publishes Vue, React and Express images. Deploy the selected image pair with:
+
+~~~bash
+./scripts/deploy.sh <frontend-version> <backend-version> [react|vue] [express|fastapi]
+~~~
+
+The deploy script runs the selected backend's migration/seed job before switching the application version. The FastAPI migration command is Alembic, not Prisma. The Prisma-specific resolve-failed-migration.sh helper does not resolve Alembic migration failures; investigate and recover FastAPI migration state using an Alembic/database procedure appropriate to the failure.
+
+Production deployment still requires real image names, server secrets, a configured server and an enabled self-hosted runner for automatic CD. See [deployment/README.md](../../deployment/README.md).
