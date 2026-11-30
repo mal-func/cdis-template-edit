@@ -1,21 +1,28 @@
 # CDIS Engineering Template
 
-CDIS is the canonical, manifest-driven full-stack project template used by the [CDIS project manager](https://github.com/mal-func/package-manager). It contains selectable frontend and backend implementations; the CLI downloads only the selected implementations plus shared project components.
+The canonical, manifest-driven full-stack template used by the [CDIS CLI](https://github.com/mal-func/package-manager). It provides selectable frontend and backend implementations; it is not limited to the original React + Express stack.
 
 ## Supported implementations
 
-| Area | Option | Location | Default |
-|---|---|---|---|
-| Frontend | React + TypeScript + Vite | `front-end/react/` | Yes |
-| Frontend | Vue 3 + TypeScript + Vite | `front-end/vue/` | No |
-| Backend | Node.js + Express + TypeScript | `back-end/express/` | Yes |
-| Backend | Python + FastAPI | `back-end/fastapi/` | No |
+| Area | Default | Alternative |
+|---|---|---|
+| Frontend | React 19 + TypeScript + Vite | Vue 3 + TypeScript + Vite |
+| Backend | Express 5 + TypeScript + Prisma | FastAPI + Python 3.12 + SQLAlchemy + Alembic |
 
-The current `cdis-template.json` compatibility map declares all four pairings: React + Express, React + FastAPI, Vue + Express, and Vue + FastAPI. The manifest is the source of truth for IDs, paths, defaults, compatibility and developer-tooling choices.
+The root manifest, **cdis-template.json**, declares all four frontend/backend combinations:
+
+| Frontend | Backend | Declared compatibility |
+|---|---|---|
+| React | Express | Supported |
+| React | FastAPI | Supported |
+| Vue | Express | Supported |
+| Vue | FastAPI | Supported |
+
+The manifest is the source of truth for technology IDs, defaults, component paths, compatibility and developer-tooling choices. React and Express are the defaults.
 
 ## Repository layout
 
-```text
+~~~text
 .
 ├── front-end/
 │   ├── react/
@@ -23,78 +30,62 @@ The current `cdis-template.json` compatibility map declares all four pairings: R
 ├── back-end/
 │   ├── express/
 │   └── fastapi/
-├── deployment/       Docker Compose, reverse proxy, deploy scripts and Playwright E2E
-├── docs/             Architecture, development and engineering standards
-├── scripts/          Repository maintenance utilities
+├── deployment/
+│   ├── compose/
+│   ├── reverse-proxy/
+│   ├── scripts/
+│   └── e2e/
+├── docs/
+├── scripts/
+├── .github/workflows/
 └── cdis-template.json
-```
+~~~
 
-There is no single root-level Node application. Install and run each selected frontend/backend from its own directory. The default local stack uses React + Express; the alternative implementations have their own READMEs.
+The frontend and backend implementations are kept in separate directories. The deployment directory contains Compose definitions, the Apache reverse proxy, operational scripts and shared Playwright tests.
 
-## Local development
+## Start here
 
-1. Install Docker Desktop or Docker Engine with Compose v2.
-2. Start the development MySQL service from the repository root:
+- [React frontend](front-end/react/README.md)
+- [Vue frontend](front-end/vue/README.md)
+- [Express backend](back-end/express/README.md)
+- [FastAPI backend](back-end/fastapi/README.md)
+- [Deployment and integrated testing](deployment/README.md)
+- [Contributor start guide](docs/START-HERE.md)
 
-```bash
-docker compose -f deployment/compose/compose.dev.yaml up -d --wait
-```
-
-3. Follow the setup instructions for the implementations you want to run:
-   - [React frontend](front-end/react/README.md)
-   - [Vue frontend](front-end/vue/README.md)
-   - [Express backend](back-end/express/README.md)
-   - [FastAPI backend](back-end/fastapi/README.md)
-4. For the integrated Docker stack and production operations, see [Deployment](deployment/README.md).
-
-The frontend dev server normally uses port `5173`; the backend uses port `4000`. Configure the frontend's `VITE_API_BASE_URL` and backend's `CORS_ORIGIN` to match the selected local setup.
-
-## Generate a project with the CLI
-
-```bash
-npm create cdis@latest
-npm create cdis@latest my-project
-npm create cdis@latest -- my-project --frontend vue --backend fastapi
-```
-
-The CLI defaults to the `main` branch of this repository. It also supports pinned template tags with `--version` and development branches with `--branch`. See the [package manager README](https://github.com/mal-func/package-manager) for all commands and options.
+For local development, **deployment/compose/compose.dev.yaml** starts MySQL on 127.0.0.1:3308 and creates the development and integration-test databases.
 
 ## Developer tooling
 
-The manifest declares linter options by implementation:
-- React, Vue and Express: ESLint (default) or Biome.
-- FastAPI: Ruff.
-- Optional Prettier formatting for JavaScript/TypeScript projects.
-- Optional Ruff formatting for FastAPI.
+Tool choices are declared in **cdis-template.json**:
 
-Biome's Vue single-file-component support is experimental. Selecting Biome or Prettier modifies the generated project's package configuration and removes the affected npm lockfile; run `npm install` in each affected JavaScript/TypeScript project after generation. Ruff formatting is enabled only when selected.
+- React, Vue and Express declare ESLint and Biome alternatives. ESLint is the default.
+- FastAPI declares Ruff as its linter.
+- Prettier formatting and Ruff formatting are optional additions selected by the CLI; they are not linting alternatives.
+- Biome's Vue single-file-component support is experimental.
 
-## CI, integration validation and deployment
+The CLI writes a generated-project README describing the selected stack and its commands.
 
-The workflows are split by responsibility:
-- `.github/workflows/ci.yml`: the primary React + Express quality gates and browser E2E run; it also lints, tests and builds Vue and FastAPI. Its `publish` job runs on pushes to `main` after the validation jobs succeed and publishes container images for React, Vue, Express and FastAPI.
-- `.github/workflows/fastapi-backend.yml`: exercises the React + FastAPI integrated stack with the shared Playwright suite.
-- `.github/workflows/four-stack-e2e.yml`: exercises Vue + Express and Vue + FastAPI with the shared Playwright suite.
-- `.github/workflows/fastapi-validation.yml` and `.github/workflows/vue-frontend.yml`: focused implementation checks.
-- `.github/workflows/deploy.yml`: optional production deployment, gated by the `DEPLOY_ENABLED=true` repository variable and a configured self-hosted runner.
+## CI, integration coverage and image publishing
 
-These workflow definitions provide CI coverage for all four declared frontend/backend pairings. A passing CI run does not mean this repository has already been deployed to a production server; production deployment still requires server configuration, secrets, image access and the self-hosted runner.
+The repository workflows validate the implementations at different levels:
 
-## Important maintenance note
+- **.github/workflows/ci.yml** runs the primary React + Express checks and browser E2E suite, validates Vue and FastAPI, and publishes implementation images after the required CI jobs pass.
+- **.github/workflows/fastapi-backend.yml** exercises the React + FastAPI integration and shared browser suite.
+- **.github/workflows/four-stack-e2e.yml** runs the shared browser suite for Vue + Express and Vue + FastAPI.
+- **.github/workflows/fastapi-validation.yml** separately runs FastAPI lint, migration, test and seed checks.
+- **.github/workflows/vue-frontend.yml** separately runs Vue lint, tests, build and dependency audit.
+- **.github/workflows/cdis-generated.yml** is copied into generated projects through the manifest's files.include entry. It checks the selected frontend and backend directories.
 
-`scripts/export-to-repos.sh` is a legacy one-way export utility. It exports only the React frontend, Express backend and deployment directory to the historical sibling repositories; it does not export Vue or FastAPI and is not the source of truth for the modular template. Maintain the modular implementations in this repository.
+The main CI publish job builds and pushes GHCR images for React, Vue, Express and FastAPI, tagged with the commit SHA and the moving main tag. Production Compose overlays select the Vue and FastAPI images when those implementations are chosen. A workflow being present does not mean a production server or self-hosted deployment runner is configured; see the deployment guide for those prerequisites.
 
-## Documentation
+## Production and standalone exports
 
-- [React frontend guide](front-end/react/README.md)
-- [Vue frontend guide](front-end/vue/README.md)
-- [Express backend guide](back-end/express/README.md)
-- [FastAPI backend guide](back-end/fastapi/README.md)
-- [Deployment guide](deployment/README.md)
-- [Architecture documentation](docs/architecture/)
-- [Development documentation](docs/development/)
-- [Engineering standards](docs/standards/README_Standards.md)
+This is the canonical modular template. **scripts/export-to-repos.sh** is a separate one-way compatibility export for the older standalone React frontend, Express backend and deployment repositories. It does not export Vue or FastAPI and is not used by the CDIS CLI to generate projects.
 
-## Security
+## Using the template with the CLI
 
-Do not commit `.env` files, credentials or production secrets. Use the supplied `.env.example` files for local configuration and a secret-management mechanism for deployed environments. Review [security standards](docs/standards/security.md) before changing authentication, authorization, cookies, proxy trust or deployment configuration.
+The CLI defaults to **mal-func/cdis-template-edit** on the **main** branch. It reads this repository's manifest and downloads only the selected frontend, selected backend, shared components and explicitly included files. See the [CLI README](https://github.com/mal-func/package-manager#readme) for generation commands, branch/tag selection and configuration.
+
+## Documentation scope
+
+The implementation READMEs describe their respective stacks. Some deeper documents under **docs/development/** and **docs/standards/** were originally written around the React + Express implementation; check their paths and stack assumptions before applying them to Vue or FastAPI.
