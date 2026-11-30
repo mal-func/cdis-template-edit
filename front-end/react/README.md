@@ -1,6 +1,6 @@
 # React frontend
 
-This directory contains the default CDIS frontend implementation: React 19, TypeScript and Vite. It is one selectable frontend in the canonical template; the alternative is [Vue](../vue/README.md). Both frontends are intended to use the same versioned API contract and can be paired with either the Express or FastAPI backend declared in `cdis-template.json`.
+The default CDIS frontend implementation: React 19, TypeScript and Vite. It is one of two selectable frontends in the canonical template. The application uses the shared CDIS HTTP API contract and can be paired with either Express or FastAPI as declared in the root manifest.
 
 ## Stack
 
@@ -8,64 +8,82 @@ This directory contains the default CDIS frontend implementation: React 19, Type
 - React Router
 - TanStack Query and TanStack Table
 - React Hook Form and Zod
-- Axios with cookie credentials and token-refresh handling
+- Axios with cookie credentials and coordinated token refresh
 - Tailwind CSS, Recharts and React-Leaflet
 - Vitest and React Testing Library
 
-## Local setup
+## Requirements and setup
 
-Start the MySQL development service from the repository root if the selected backend needs it:
+- Node.js 22 or newer
+- npm
+- A reachable CDIS-compatible backend and MySQL database
 
-```bash
+From the repository root, start the local MySQL service:
+
+~~~bash
 docker compose -f deployment/compose/compose.dev.yaml up -d --wait
-```
+~~~
 
-Then, from this directory:
+Then configure and install the React application:
 
-```bash
-npm ci
+~~~bash
+cd front-end/react
 cp .env.example .env
+npm ci
 npm run dev
-```
+~~~
 
-The Vite development server defaults to `http://localhost:5173`. Set `VITE_API_BASE_URL` in `.env` to the selected backend's API base URL, normally `http://localhost:4000/api/v1` for local host-based development. The backend must allow the frontend origin through its CORS configuration.
+The Vite development server normally listens on http://localhost:5173.
 
-All `VITE_` values are embedded in the browser build. Never put secrets, passwords, private tokens or other confidential values in frontend environment variables.
+## Environment
 
-## Quality checks
+The checked-in example contains:
 
-```bash
+| Variable | Example/default | Purpose |
+|---|---|---|
+| VITE_APP_NAME | CDIS | UI and browser title |
+| VITE_APP_ENV | development | Frontend environment label |
+| VITE_API_BASE_URL | http://localhost:4000/api/v1 | Backend API base URL |
+
+Set VITE_API_BASE_URL to the selected backend's API base URL. The Express and FastAPI development examples both use port 4000. Set the backend's CORS_ORIGIN to the exact frontend origin, normally http://localhost:5173.
+
+Vite variables are embedded in the browser bundle. Never put secrets, database credentials or private tokens in frontend environment variables.
+
+## Commands
+
+Run these from **front-end/react**:
+
+~~~bash
+npm ci
+npm run dev
 npm run lint
 npm test
+npm run test:coverage
 npm run build
-```
+npm run preview
+~~~
 
-`npm run build` runs the TypeScript project build and creates the Vite production bundle in `dist/`. `npm run preview` serves that build locally.
+The build script runs TypeScript project checks and then creates the production Vite bundle in dist/.
 
-## Structure
+## Source layout
 
-```text
+~~~text
 src/
-├── api/          API client, interceptors, response and error types
-├── app/          Providers and application shell
-├── auth/         Authentication context, forms, hooks and route guards
-├── config/       Environment and navigation configuration
-├── features/     Dashboard, users, charts, graphs, tables and settings
-├── layouts/      Public and protected layouts
-├── routes/       Application route definitions
-└── shared/       Reusable components, pages and utilities
-```
+├── api/          API client, interceptors, error normalization and types
+├── app/          application shell, providers and app entry
+├── auth/         authentication state, forms, route guards and permissions
+├── config/       environment and navigation configuration
+├── features/     dashboard, users, charts, graphs, tables and settings
+├── layouts/      public and protected layouts
+├── lib/          shared utilities
+├── routes/       route tree and route-guard composition
+└── shared/       cross-feature components and utilities
+~~~
 
-The dashboard, charts, graphs and tables areas provide example feature implementations. Authentication, API integration, routing and shared infrastructure are foundational parts of the starter. Review the corresponding feature modules before removing or replacing example functionality.
+The dashboard, charts, graphs and tables are demonstration features backed by the demo API. Authentication, API infrastructure and shared components are foundational. Before removing or changing a feature, inspect its frontend routes and the matching backend demo endpoints.
 
-## API and authentication
+## Integrated testing and deployment
 
-The frontend uses the shared `/api/v1` API contract. Authentication is cookie-based; the browser client sends credentials and coordinates refresh handling. UI route guards improve navigation but are not a security boundary: the selected backend must enforce authentication and permissions on protected API endpoints.
+The shared Playwright suite lives in **deployment/e2e/** and tests the full browser-to-frontend-to-backend flow. The repository CI exercises React + Express; the FastAPI backend workflow exercises React + FastAPI.
 
-## Related documentation
-
-- [Template overview](../../README.md)
-- [Vue frontend](../vue/README.md)
-- [Express backend](../../back-end/express/README.md)
-- [FastAPI backend](../../back-end/fastapi/README.md)
-- [Deployment and integrated E2E](../../deployment/README.md)
+For the local containerized stack and production image deployment, see [deployment/README.md](../../deployment/README.md). The Vue implementation has its own [README](../vue/README.md).
