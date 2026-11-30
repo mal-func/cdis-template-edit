@@ -183,6 +183,8 @@ After a first HTTP deployment, point the domain to the server and ensure public 
 
 The script requests a Let's Encrypt certificate, renders the Apache TLS configuration and switches to the HTTPS Compose overlay. Certificate issuance requires a real public domain and reachable server. The HTTPS marker file is server state and should not be committed.
 
+**Current stack-selection limitation:** setup-https.sh currently invokes Compose with compose.production.yaml plus the HTTPS overlays, but does not add compose.production.vue.yaml or compose.production.fastapi.yaml. Until the script is updated to preserve those selected overlays, use this HTTPS bootstrap only with the default React + Express production stack. Do not assume that enabling HTTPS on a Vue or FastAPI deployment will preserve that selected stack.
+
 ## Automatic deployment (CD)
 
 **.github/workflows/deploy.yml** listens for a successful CI workflow on main and supports manual workflow dispatch. It is gated off until the repository variable DEPLOY_ENABLED is set to true. The job runs on a self-hosted GitHub Actions runner on the deployment server.
