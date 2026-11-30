@@ -1,18 +1,28 @@
 # CDIS Engineering Template
 
-Canonical full-stack template with selectable frontend and backend implementations.
+The canonical, manifest-driven full-stack template used by the [CDIS CLI](https://github.com/mal-func/package-manager). It provides selectable frontend and backend implementations; it is not limited to the original React + Express stack.
 
-- **Default frontend:** React + TypeScript + Vite at `front-end/react/`
-- **Alternative frontend:** Vue 3 + TypeScript + Vite at `front-end/vue/`
-- **Default backend:** Express + TypeScript at `back-end/express/`
-- **Alternative backend:** FastAPI + Python at `back-end/fastapi/`
+## Supported implementations
 
-React and Vue are intended to consume the same API contract. Express is the established, production-integrated backend. FastAPI implements the corresponding HTTP API, authentication/RBAC behaviour and demo endpoints. The template now declares stack-specific production image, Compose and deploy/rollback paths for Vue and FastAPI; these must pass repository CI checks before live use.
+| Area | Default | Alternative |
+|---|---|---|
+| Frontend | React 19 + TypeScript + Vite | Vue 3 + TypeScript + Vite |
+| Backend | Express 5 + TypeScript + Prisma | FastAPI + Python 3.12 + SQLAlchemy + Alembic |
 
-All changes belong in this canonical repository first. The sibling frontend, backend and deployment repositories are exports maintained through `scripts/export-to-repos.sh`.
+The root manifest, **cdis-template.json**, declares all four frontend/backend combinations:
 
-## Repository structure
-```text
+| Frontend | Backend | Declared compatibility |
+|---|---|---|
+| React | Express | Supported |
+| React | FastAPI | Supported |
+| Vue | Express | Supported |
+| Vue | FastAPI | Supported |
+
+The manifest is the source of truth for technology IDs, defaults, component paths, compatibility and developer-tooling choices. React and Express are the defaults.
+
+## Repository layout
+
+~~~text
 .
 ├── front-end/
 │   ├── react/
@@ -21,52 +31,61 @@ All changes belong in this canonical repository first. The sibling frontend, bac
 │   ├── express/
 │   └── fastapi/
 ├── deployment/
+│   ├── compose/
+│   ├── reverse-proxy/
+│   ├── scripts/
+│   └── e2e/
 ├── docs/
 ├── scripts/
+├── .github/workflows/
 └── cdis-template.json
-```
+~~~
 
-## Default React + Express stack
-Install each application from its own directory with `npm ci`, copy the relevant `.env.example` files to `.env`, start the MySQL service using `deployment/compose/compose.dev.yaml`, apply Express migrations and seed data, then run the Express and React dev servers. See the individual READMEs for exact commands.
+The frontend and backend implementations are kept in separate directories. The deployment directory contains Compose definitions, the Apache reverse proxy, operational scripts and shared Playwright tests.
 
-## Alternative implementations
-- Vue: see `front-end/vue/README.md`. It consumes the same Express API; use it instead of React.
-- FastAPI: see `back-end/fastapi/README.md`. Install with `pip install -e ".[dev]"`, configure its environment, run `alembic upgrade head`, then `python -m app.seed` and `uvicorn app.main:app --reload --port 4000`.
+## Start here
 
-To run the Compose stack with FastAPI instead of Express, combine the base file with `deployment/compose/compose.fastapi.yaml`. For Vue, set `FRONTEND_BUILD_CONTEXT=../../front-end/vue` in the Compose environment file.
+- [React frontend](front-end/react/README.md)
+- [Vue frontend](front-end/vue/README.md)
+- [Express backend](back-end/express/README.md)
+- [FastAPI backend](back-end/fastapi/README.md)
+- [Deployment and integrated testing](deployment/README.md)
+- [Contributor start guide](docs/START-HERE.md)
 
-## Manifest options
-- `react` → `front-end/react` (default frontend)
-- `vue` → `front-end/vue`
-- `express` → `back-end/express` (default backend)
-- `fastapi` → `back-end/fastapi`
+For local development, **deployment/compose/compose.dev.yaml** starts MySQL on 127.0.0.1:3308 and creates the development and integration-test databases.
 
-The CLI reads `cdis-template.json` to select frontend/backend directories, shared components and developer tooling. `files.include` also includes the generated-project CI workflow. The compatibility map declares the frontend/backend combinations validated by maintainers.
+## Developer tooling
 
-### Linter and formatter choices
+Tool choices are declared in **cdis-template.json**:
 
-- React, Vue and Express support **ESLint or Biome**. ESLint is the default; the CLI prompts when no explicit choice is supplied.
-- FastAPI uses **Ruff** as its single declared linter, so there is no redundant linter prompt.
-- Biome's Vue single-file-component support is experimental; the CLI labels that option accordingly.
-- Prettier and Ruff formatting are optional additions. They do not replace linting and are disabled unless selected.
-- The manifest is the source of truth for supported options and defaults.
+- React, Vue and Express declare ESLint and Biome alternatives. ESLint is the default.
+- FastAPI declares Ruff as its linter.
+- Prettier formatting and Ruff formatting are optional additions selected by the CLI; they are not linting alternatives.
+- Biome's Vue single-file-component support is experimental.
 
-### Generated-project CI
+The CLI writes a generated-project README describing the selected stack and its commands.
 
-The manifest includes `.github/workflows/cdis-generated.yml`. The CLI copies this workflow into newly generated projects so CI validates the selected frontend and backend layout. The template repository's monorepo workflows are not copied into generated projects.
-## Using this repository with the CDIS CLI
+## CI, integration coverage and image publishing
 
-The CLI uses this repository as its default template source. Its source repository and default branch are configurable in the CLI through the `CDIS_TEMPLATE_REPOSITORY` and `CDIS_TEMPLATE_BRANCH` environment variables. This lets maintainers point the CLI at a transferred repository or a fork without changing the template manifest or scattering repository URLs through the CLI code.
+The repository workflows validate the implementations at different levels:
 
-The CLI continues to support both branch-based generation and published Git tags. With no explicit ref option, it uses the configured default branch; `--version <tag>` selects a published template tag.
+- **.github/workflows/ci.yml** runs the primary React + Express checks and browser E2E suite, validates Vue and FastAPI, and publishes implementation images after the required CI jobs pass.
+- **.github/workflows/fastapi-backend.yml** exercises the React + FastAPI integration and shared browser suite.
+- **.github/workflows/four-stack-e2e.yml** runs the shared browser suite for Vue + Express and Vue + FastAPI.
+- **.github/workflows/fastapi-validation.yml** separately runs FastAPI lint, migration, test and seed checks.
+- **.github/workflows/vue-frontend.yml** separately runs Vue lint, tests, build and dependency audit.
+- **.github/workflows/cdis-generated.yml** is copied into generated projects through the manifest's files.include entry. It checks the selected frontend and backend directories.
 
-## Validation
-React/Express use the existing CI workflow. Vue and FastAPI have separate validation workflows. Passing unit/build workflows is not by itself proof of cross-backend browser E2E parity; run the shared E2E suite against both backend choices before production use.
+The main CI publish job builds and pushes GHCR images for React, Vue, Express and FastAPI, tagged with the commit SHA and the moving main tag. Production Compose overlays select the Vue and FastAPI images when those implementations are chosen. A workflow being present does not mean a production server or self-hosted deployment runner is configured; see the deployment guide for those prerequisites.
 
-## Documentation
-- `front-end/react/README.md`
-- `front-end/vue/README.md`
-- `back-end/express/README.md`
-- `back-end/fastapi/README.md`
-- `deployment/README.md`
-- `docs/START-HERE.md`
+## Production and standalone exports
+
+This is the canonical modular template. **scripts/export-to-repos.sh** is a separate one-way compatibility export for the older standalone React frontend, Express backend and deployment repositories. It does not export Vue or FastAPI and is not used by the CDIS CLI to generate projects.
+
+## Using the template with the CLI
+
+The CLI defaults to **mal-func/cdis-template-edit** on the **main** branch. It reads this repository's manifest and downloads only the selected frontend, selected backend, shared components and explicitly included files. See the [CLI README](https://github.com/mal-func/package-manager#readme) for generation commands, branch/tag selection and configuration.
+
+## Documentation scope
+
+The implementation READMEs describe their respective stacks. Some deeper documents under **docs/development/** and **docs/standards/** were originally written around the React + Express implementation; check their paths and stack assumptions before applying them to Vue or FastAPI.

@@ -1,157 +1,92 @@
-# CDIS Backend
+# Express backend
 
-Node.js + Express + TypeScript API backing the CDIS Engineering Template, using MySQL via Prisma ORM.
+The default CDIS backend implementation: Node.js, Express 5, TypeScript and Prisma ORM. It is located at **back-end/express/** and is one of two selectable backends in the canonical template. It implements the CDIS API consumed by either the React or Vue frontend.
 
-This repository was split out of the original `cdis-engineering-template` monorepo. The frontend lives in a sibling repository, [`cdis-frontend`](https://github.com/WorkGaurav1/cdis-frontend); production deployment topology lives in [`cdis-deployment`](https://github.com/WorkGaurav1/cdis-deployment).
+## Stack
 
----
-
-## Technology Stack
-
-- Node.js + Express 5
-- TypeScript (strict mode)
-- MySQL via Prisma ORM (`@prisma/adapter-mariadb`)
-- JWT authentication (httpOnly cookies, rotating refresh tokens)
-- Zod validation
-- Vitest (unit + integration)
+- Node.js 22 or newer and Express 5
+- TypeScript
+- MySQL 8 and Prisma ORM
+- JWT access and rotating refresh tokens in HttpOnly cookie-based sessions (the Secure cookie flag is enabled in staging and production)
+- CSRF double-submit protection, RBAC and request validation with Zod
+- Vitest for unit and MySQL integration tests
 - Pino structured logging
 
----
+## Local setup
 
-## Project Structure
+Start MySQL from the repository root:
 
-```text
-src/
-├── config/                  environment loading/validation
-├── controllers/              HTTP-layer request/response translation
-├── data-transfer-object/     Zod request-body schemas
-├── errors/                   AppError + typed subclasses (401/403/404/409/...)
-├── lib/                      cookies, logger, prisma client singleton
-├── mappers/                  DB-shape -> API-safe-shape transforms
-├── middlewares/               requireAuth, requirePermission, csrf, validate, rate limiters
-├── repositories/              all direct Prisma access, one per model
-├── routes/                    Express routers
-├── seed/                      initial-admin seeding (run by prisma/seed.ts)
-├── services/                  business logic
-├── test-utils/                shared test mocks (Express req/res)
-├── types/                     ambient type declarations
-├── utils/                     apiResponse envelope helpers
-├── app.ts                     createApp() — Express app assembly
-└── server.ts                  process entrypoint, graceful shutdown
+~~~bash
+docker compose -f deployment/compose/compose.dev.yaml up -d --wait
+~~~
 
-prisma/
-├── schema.prisma
-├── migrations/
-├── seed.ts                    roles/permissions, optional initial admin, demo data (idempotent)
-└── prepare-test-database.ts   `npm run db:test:prepare`
-```
+Then install and configure the backend:
 
-**`routes/demo.routes.ts` and the `Demo*` Prisma models (`DemoStateMetric`, `DemoChartDataset`, `DemoChartPoint`, `DemoTableDataset`, `DemoTableRow`) are demonstration content** — they exist to give the frontend's dashboard/charts/graphs/tables features real, working data to show off the patterns. Delete or replace them for a new project; see the CDIS Template repo's `docs/development/removing-a-feature.md`. Everything else here (auth, users, the layering itself) is foundational.
-
----
-
-## Prerequisites
-
-- Node.js 22+ (`engines` in `package.json`)
-- A running MySQL 8.0 instance (see [Database](#database) below)
-
----
-
-## Install
-
-```bash
-npm install
-cp .env.example .env   # then fill in real values — see below
+~~~bash
+cd back-end/express
+npm ci
+cp .env.example .env
 npx prisma generate
-```
+~~~
 
-### Environment variables
+Review **.env** before starting the server. The example is configured for the local Compose database on localhost:3308. Replace the example JWT secret with a unique random secret outside local development.
 
-| Variable | Notes |
-|---|---|
-| `NODE_ENV` | `development` \| `test` \| `staging` \| `production` |
-| `PORT` | required — `4000` in `.env.example` |
-| `CORS_ORIGIN` | must exactly match the frontend's origin |
-| `DATABASE_URL` | `mysql://user:pass@host:port/db` — keep `?allowPublicKeyRetrieval=true` for MySQL 8 over plain TCP |
-| `TRUST_PROXY_HOPS` | `0` when clients connect directly, `1` behind one reverse proxy |
-| `ALLOW_SELF_REGISTRATION` | `true` \| `false` — whether `POST /auth/register` is open |
-| `JWT_ACCESS_SECRET` | long random value — never reuse the `.env.example` placeholder |
-| `JWT_ACCESS_EXPIRES_IN`, `REFRESH_TOKEN_EXPIRES_IN_DAYS` | token lifetimes |
-| `BCRYPT_SALT_ROUNDS` | password hashing cost |
-| `ACCOUNT_LOCKOUT_MAX_ATTEMPTS`, `ACCOUNT_LOCKOUT_DURATION_MINUTES` | login lockout policy |
+Apply the committed migrations and seed roles, permissions and demo data:
 
-Every variable above is required; the server refuses to start if one is missing or malformed (`src/config/env.ts`).
+~~~bash
+npx prisma migrate deploy
+npm run prisma:seed
+npm run dev
+~~~
 
-**Seed-only** (read by `prisma/seed.ts`, never the server): `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD` (both or neither) create an initial admin, or grant `admin` to an existing account with that email — an existing password is never changed. `SEED_ADMIN_NAME` is optional.
+The API listens on port 4000 by default. Health check: http://localhost:4000/health.
 
----
+## Environment variables
 
-## Database
+The checked-in example documents the backend settings, including:
 
-This folder doesn't bundle a database — point `DATABASE_URL` at any reachable MySQL 8.0 instance. For local development, `deployment/compose/compose.dev.yaml` (in the CDIS Template repo, or the `cdis-deployment` export) starts one on `localhost:3308` matching `.env.example`, with both the `cdis` and `cdis_test` databases:
+- NODE_ENV and PORT
+- CORS_ORIGIN
+- DATABASE_URL
+- JWT_ACCESS_SECRET, JWT_ACCESS_EXPIRES_IN and REFRESH_TOKEN_EXPIRES_IN_DAYS
+- BCRYPT_SALT_ROUNDS
+- ACCOUNT_LOCKOUT_MAX_ATTEMPTS and ACCOUNT_LOCKOUT_DURATION_MINUTES
+- TRUST_PROXY_HOPS
+- ALLOW_SELF_REGISTRATION
 
-```bash
-docker compose -f ../deployment/compose/compose.dev.yaml up -d --wait
+The server validates required configuration at startup. Keep real secrets out of Git. The optional SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD and SEED_ADMIN_NAME values are consumed by the seed process to create or promote an initial admin; they are not required by the running server.
 
-npx prisma migrate deploy   # apply migrations
-npm run prisma:seed         # roles/permissions, optional admin, demo data (idempotent, safe to re-run)
-npm run db:test:prepare     # the same for the integration-test database, cdis_test
-```
+## Database and tests
 
----
+The local Compose database creates **cdis** and **cdis_test**. Prepare the integration-test database after the dev database is running:
 
-## Development
+~~~bash
+npm run db:test:prepare
+~~~
 
-```bash
-npm run dev     # tsx watch, auto-restarts on change
-npm run start   # single run, no watch (what production/containers use)
-```
+Available commands from **back-end/express**:
 
----
-
-## Testing
-
-Two independent suites — see `docs` in the original template repo for the full testing philosophy, or the summary here:
-
-```bash
-npm test                  # unit tests — mocked, no real DB (fast)
-npm run test:integration  # real MySQL, the cdis_test database (run db:test:prepare first)
-npm run test:all          # both
-npm run test:coverage     # unit tests with coverage enforcement
-```
-
-Coverage thresholds are enforced in `vitest.config.ts`: an 85%/80% global floor, with a 95%/90% bar on security-critical files (`auth.service.ts`, `token.service.ts`, `requireAuth.ts`, `requirePermission.ts`, `csrf.ts`, `cookies.ts`).
-
----
-
-## Build / Type-check
-
-There's no compiled artifact — `npm run build` runs `tsc --noEmit` as a type-check gate. Production runs TypeScript source directly via `tsx` (see `start` above), same as development.
-
----
-
-## Lint
-
-```bash
+~~~bash
+npm run dev
+npm run build
 npm run lint
-```
+npm test
+npm run test:integration
+npm run test:all
+npm run test:coverage
+~~~
 
----
+The build command is a TypeScript no-emit check; it does not create a compiled server bundle. Production runs the TypeScript source through tsx. The test:integration suite requires the real MySQL test database; test:all runs unit and integration suites.
 
-## Architecture notes
+## Architecture
 
-- **Layering**: routes → middlewares → controllers → services → repositories → Prisma. Controllers are deliberately thin — no business logic, no direct Prisma access. See the layering discussion in this repo's git history / the original template's docs for the full rationale.
-- **Auth**: httpOnly, `sameSite: "lax"` cookies for access/refresh tokens; a separate readable cookie for CSRF (double-submit pattern). Refresh tokens rotate on use; reuse of an already-rotated token revokes every session for that user.
-- **Errors**: every thrown error is either an `AppError` subclass (real message shown to the client) or gets converted to a generic 500 (internal errors never leak details) — see `middlewares/errorHandler.ts`.
+The request path is organized around routes, middleware, controllers, services, repositories and Prisma. Controllers translate HTTP requests and responses; business logic belongs in services and database access belongs in repositories.
 
----
+Authentication, users and role management are foundational. Demo routes and Demo* Prisma models support the dashboard, charts, graphs and tables example features.
 
-## References
+## Other implementations
 
-- Node.js — https://nodejs.org
-- Express — https://expressjs.com
-- TypeScript — https://www.typescriptlang.org
-- Prisma — https://www.prisma.io/docs
-- MySQL — https://dev.mysql.com/doc/
-- Zod — https://zod.dev
-- Vitest — https://vitest.dev
+- [FastAPI backend](../fastapi/README.md)
+- [React frontend](../../front-end/react/README.md)
+- [Vue frontend](../../front-end/vue/README.md)
+- [Deployment and integrated testing](../../deployment/README.md)

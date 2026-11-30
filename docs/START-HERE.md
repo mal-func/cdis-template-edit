@@ -1,160 +1,101 @@
-# Start Here
+# Start here: working on the CDIS template
 
-The golden path from a clean clone to your first PR. Every command here is real and project-specific — nothing generic to React/Express, only what CDIS actually needs.
+This guide is for contributors working on the canonical **mal-func/cdis-template-edit** repository. The project is a modular template with two frontend implementations and two backend implementations; React + Express is the default, not the only supported stack.
 
----
+## 1. Understand the repository
 
-## 1. What this is
+~~~text
+.
+├── front-end/react/     React implementation
+├── front-end/vue/       Vue implementation
+├── back-end/express/    Express implementation
+├── back-end/fastapi/    FastAPI implementation
+├── deployment/          Compose, reverse proxy, scripts and Playwright E2E
+├── docs/                Architecture, development and engineering standards
+└── cdis-template.json   Manifest consumed by the CDIS CLI
+~~~
 
-CDIS's engineering template: a React + TypeScript frontend, a Node.js + Express + TypeScript backend, cookie-based auth with RBAC, and a real Docker/CI/CD pipeline — meant to be cloned and extended for a new project, not deployed as-is.
+The manifest is the source of truth for technology IDs, defaults, component paths, compatibility and tooling options. Before changing a stack, inspect the manifest and the generated-project workflow.
 
-Three sibling repositories — `cdis-frontend`, `cdis-backend`, `cdis-deployment` — are independently clone/build/run-able exports of this repo's `front-end/`, `back-end/`, and `deployment/` folders. If you only need one piece standalone (e.g. you're only touching the backend), clone the matching sibling repo instead. If you're extending the template itself, work here.
-
----
-
-## 2. Prerequisites
+## 2. Requirements
 
 - Git
-- Node.js 22+
-- npm
-- Docker + Docker Compose v2
+- Node.js 22+ and npm for React, Vue, Express and deployment tooling
+- Python 3.12+ for FastAPI
+- Docker Engine/Desktop with Compose v2 for database and integrated-stack testing
+- Bash for deployment scripts (Linux/macOS, WSL or Git Bash)
 
----
+## 3. Choose a local development path
 
-## 3. Clone and install
+### React + Express (default)
 
-```bash
-git clone <repository-url>
-cd cdis-engineering-template
+Start MySQL from the repository root:
 
-cd front-end && npm install && cd ..
-cd back-end && npm install && cd ..
-cd deployment && npm install && cd ..   # only needed for the E2E suite
-```
-
----
-
-## 4. Configure environment
-
-```bash
-cp front-end/.env.example front-end/.env
-cp back-end/.env.example back-end/.env
-```
-
-Defaults in both files match the local MySQL container's credentials below — no edits needed for local dev.
-
----
-
-## 5. Start the database
-
-```bash
+~~~bash
 docker compose -f deployment/compose/compose.dev.yaml up -d --wait
-```
+~~~
 
-This is MySQL only, on `localhost:3308`, with fixed dev credentials (the ones already in `back-end/.env.example`). On first start it creates two databases: `cdis` for development and `cdis_test` for the integration tests.
+Install and configure the Express backend:
 
-Then create the tables and seed reference data (roles/permissions + demo datasets):
-
-```bash
-cd back-end
-npx prisma migrate deploy   # applies every committed migration
+~~~bash
+cd back-end/express
+npm ci
+cp .env.example .env
+npx prisma generate
+npx prisma migrate deploy
 npm run prisma:seed
-npm run db:test:prepare     # same, for the cdis_test database
-```
+npm run dev
+~~~
 
-(`npm run prisma:migrate` is for *changing* the schema — it generates a new migration. See [Adding a Database Change](development/adding-a-db-change.md).)
+In a second terminal, install and start React:
 
----
+~~~bash
+cd front-end/react
+npm ci
+cp .env.example .env
+npm run dev
+~~~
 
-## 6. Start the backend and frontend
+The backend defaults to port 4000 and React's Vite server defaults to port 5173. The backend CORS_ORIGIN must match the frontend origin.
 
-```bash
-# terminal 1
-cd back-end && npm run dev
+### Other combinations
 
-# terminal 2
-cd front-end && npm run dev
-```
+- Vue + Express: follow [Vue](../front-end/vue/README.md) and [Express](../back-end/express/README.md).
+- React + FastAPI: follow [React](../front-end/react/README.md) and [FastAPI](../back-end/fastapi/README.md).
+- Vue + FastAPI: follow the Vue and FastAPI guides.
 
----
+Each app's README contains its stack-specific setup and checks. For a containerized full-stack run, see [deployment/README.md](../deployment/README.md).
 
-## 7. Verify it's running
+## 4. Validate before opening a PR
 
-- Backend health: `curl http://localhost:4000/health` → `{"success":true,"data":{"status":"ok",...}}`
-- Frontend: open `http://localhost:5173`
+Run the checks for the implementation you changed:
+- React: npm run lint, npm test, npm run build.
+- Vue: npm run lint, npm test, npm run build.
+- Express: npm run lint, npm run build, npm test; run npm run test:all when the MySQL test database is prepared.
+- FastAPI: ruff check ., pytest and alembic upgrade head.
+- Integrated stack: run the shared Playwright suite against the relevant frontend/backend combination.
 
----
+The GitHub workflows provide additional validation. Read the workflow file itself to see exactly which combinations and checks are run for the commit under review.
 
-## 8. Sign in and become an admin
+## 5. Template and CLI relationship
 
-Open `http://localhost:5173`, choose **Create one**, and register. New accounts get the plain `user` role.
+This repository is the canonical template source. The CLI in [mal-func/package-manager](https://github.com/mal-func/package-manager) reads **cdis-template.json**, downloads the selected frontend and backend implementations, adds the shared deployment/docs components and copies the generated-project CI workflow.
 
-To make yourself an admin (needed for the Users page and the role editor), point the seed's initial-admin settings at your account in `back-end/.env` and re-run the seed:
+When changing paths, manifest IDs, tooling options or included files, verify that the CLI can still generate a project from the updated manifest. Keep generated-project instructions accurate for all supported combinations.
 
-```bash
-# back-end/.env
-SEED_ADMIN_EMAIL=you@example.com
-SEED_ADMIN_PASSWORD=any-8-plus-characters   # required, but never applied to an existing account
-```
+## 6. Production and exports
 
-```bash
-cd back-end && npm run prisma:seed
-# Seed: initial admin you@example.com already existed; admin role granted (password left unchanged).
-```
+The root CI workflow validates the template and publishes the four stack-specific images to GHCR after its required checks succeed. Production deployment still needs server configuration and a registered self-hosted runner; automatic CD is disabled until DEPLOY_ENABLED is set to true.
 
-Reload the app — the account menu now has **Users**, where admins can change anyone else's roles. The same variables create the first admin on a real server; see [`deployment/README.md`](../deployment/README.md).
+The optional **scripts/export-to-repos.sh** script exports only the older React, Express and deployment directories to standalone repositories. It does not represent the modular CLI generation path and does not export Vue or FastAPI.
 
----
+## 7. Further reading
 
-## 9. Run the tests
-
-```bash
-cd front-end && npm test
-cd back-end && npm test          # unit only
-cd back-end && npm run test:all  # unit + integration against the real cdis_test database (step 5)
-```
-
-Cross-application E2E (drives a real browser against the whole stack):
-
-```bash
-cd deployment
-./scripts/e2e-up.sh
-npm run test:e2e
-```
-
----
-
-## 10. Common tasks
-
-Each of these is a short, real, command-first doc — not a generic tutorial:
-
-- [Adding a feature](development/adding-feature.md) — the feature-module self-registration pattern
-- [Removing a feature](development/removing-a-feature.md) — most commonly, deleting the demo content
-- [Adding an API endpoint](development/adding-api.md) — route → DTO → middleware → controller → service → repository
-- [Adding a database change](development/adding-a-db-change.md) — schema → migration → seed
-- [Starting a new project](development/starting-a-new-project.md) — renaming, branding, GitHub and server setup for your own clone
-
----
-
-## 11. Before you open a PR
-
-```bash
-cd front-end && npm run lint && npx tsc -b && npm test
-cd back-end && npm run lint && npm run build && npm run test:all
-```
-
-These are the per-app checks CI runs. CI additionally runs the Playwright E2E suite against the full containerized stack (step 9), coverage thresholds, and `npm audit` — see [Testing Standards](standards/testing.md).
-
----
-
-## 12. Understand what's example content
-
-The dashboard, charts, graphs, and tables features are demonstration content — backed by literal `/api/v1/demo/...` endpoints and Prisma models named `DemoStateMetric`/`DemoChartDataset`/etc. They exist to show real, working patterns for maps/charts/tables; a new project deletes or replaces them (see [Removing a Feature](development/removing-a-feature.md)). `auth/`, the API client, and the shared `Chart`/`DataTable`/`Map` components are foundational — keep those.
-
----
-
-## Next
-
-- [`docs/architecture/system-design.md`](architecture/system-design.md) — how the pieces fit together, request flow, session design
-- [`docs/standards/`](standards/) — coding, testing, security, Docker, deployment conventions
-- [`deployment/README.md`](../deployment/README.md) — the full deployment story, if you're touching that
+- [Template README](../README.md)
+- [React frontend](../front-end/react/README.md)
+- [Vue frontend](../front-end/vue/README.md)
+- [Express backend](../back-end/express/README.md)
+- [FastAPI backend](../back-end/fastapi/README.md)
+- [Deployment](../deployment/README.md)
+- [Architecture documentation](architecture/)
+- [Engineering standards](standards/)

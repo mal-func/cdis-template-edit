@@ -36,12 +36,32 @@ if ! command -v envsubst > /dev/null 2>&1; then
   exit 1
 fi
 
+# Preserve the frontend/backend selected by the initial deployment. These
+# values are written by deploy.sh into current-versions.env.
+set -a
+# shellcheck disable=SC1091
+. ./current-versions.env
+set +a
+FRONTEND_STACK="${FRONTEND_STACK:-react}"
+BACKEND_STACK="${BACKEND_STACK:-express}"
+COMPOSE_FILES=(-f compose.production.yaml)
+case "$FRONTEND_STACK" in
+  react) ;;
+  vue) COMPOSE_FILES+=(-f compose.production.vue.yaml) ;;
+  *) echo "Unsupported frontend stack in current-versions.env: $FRONTEND_STACK" >&2; exit 1 ;;
+esac
+case "$BACKEND_STACK" in
+  express) ;;
+  fastapi) COMPOSE_FILES+=(-f compose.production.fastapi.yaml) ;;
+  *) echo "Unsupported backend stack in current-versions.env: $BACKEND_STACK" >&2; exit 1 ;;
+esac
+
 echo "==> Bringing up bootstrap stack (HTTP-only, ACME challenge webroot)..."
-docker compose -f compose.production.yaml -f compose.https-init.yaml \
+docker compose "${COMPOSE_FILES[@]}" -f compose.https-init.yaml \
   --env-file .env.production --env-file current-versions.env up -d reverse-proxy
 
 echo "==> Requesting certificate for $DOMAIN..."
-docker compose -f compose.production.yaml -f compose.https-init.yaml \
+docker compose "${COMPOSE_FILES[@]}" -f compose.https-init.yaml \
   --env-file .env.production --env-file current-versions.env run --rm certbot \
   "certbot certonly --webroot -w /var/www/certbot -d $DOMAIN --email $EMAIL --agree-tos --non-interactive"
 
@@ -59,7 +79,7 @@ DOMAIN="$DOMAIN" envsubst '${DOMAIN}' \
 echo "DOMAIN=$DOMAIN" > .env.https
 
 echo "==> Switching to steady-state HTTPS stack..."
-docker compose -f compose.production.yaml -f compose.https.yaml \
+docker compose "${COMPOSE_FILES[@]}" -f compose.https.yaml \
   --env-file .env.production --env-file .env.https --env-file current-versions.env up -d
 
 echo "==> Verifying https://$DOMAIN/health ..."
@@ -90,10 +110,10 @@ server-local, DOMAIN-specific).
 Renewal (certificates expire after 90 days — run this periodically, e.g.
 monthly via cron):
   cd $DEPLOY_ROOT/compose
-  docker compose -f compose.production.yaml -f compose.https.yaml \\
+  docker compose "${COMPOSE_FILES[@]}" -f compose.https.yaml \\
     --env-file .env.production --env-file .env.https --env-file current-versions.env \\
     run --rm certbot certbot renew
-  docker compose -f compose.production.yaml -f compose.https.yaml \\
+  docker compose "${COMPOSE_FILES[@]}" -f compose.https.yaml \\
     --env-file .env.production --env-file .env.https --env-file current-versions.env \\
     restart reverse-proxy
 

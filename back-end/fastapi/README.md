@@ -1,53 +1,99 @@
-# CDIS FastAPI backend
+# FastAPI backend
 
-Python/FastAPI alternative to Express. It implements the same versioned API routes and response envelope, with SQLAlchemy models mapped to the same logical tables and camelCase database columns as the Prisma schema.
+The alternative CDIS backend implementation: Python 3.12+, FastAPI, SQLAlchemy and Alembic. It is located at **back-end/fastapi/** and implements the same versioned API contract as the Express backend so either React or Vue can use it.
 
 ## Stack
-- Python 3.12+, FastAPI, Pydantic Settings
-- SQLAlchemy 2 async ORM + MySQL (`asyncmy`)
+
+- Python 3.12+
+- FastAPI and Pydantic Settings
+- SQLAlchemy 2 async ORM with MySQL through asyncmy
 - Alembic migrations
-- JWT access tokens, bcrypt password hashes, SHA-256 hashed opaque refresh tokens
+- JWT access tokens, bcrypt password hashes and SHA-256-hashed opaque refresh tokens
 - CSRF double-submit cookies, account lockout, rate limiting and security headers
 - Pytest and Ruff
 
 ## Local setup
-```bash
+
+Start the local MySQL service from the repository root:
+
+~~~bash
+docker compose -f deployment/compose/compose.dev.yaml up -d --wait
+~~~
+
+Then create and activate a virtual environment in **back-end/fastapi**.
+
+macOS/Linux:
+
+~~~bash
+cd back-end/fastapi
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-pip install -e ".[dev]"
+source .venv/bin/activate
+~~~
+
+Windows PowerShell:
+
+~~~powershell
+cd back-end/fastapi
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+~~~
+
+Install the project and development dependencies, then configure the environment:
+
+~~~bash
+python -m pip install -e ".[dev]"
 cp .env.example .env
-# Set JWT_ACCESS_SECRET to a unique random value of at least 32 characters.
-# Start MySQL using deployment/compose/compose.dev.yaml.
+~~~
+
+In **.env**, set JWT_ACCESS_SECRET to a unique random value of at least 32 characters. The example DATABASE_URL points to the local MySQL service on port 3308. Set CORS_ORIGIN to the frontend's origin.
+
+Apply migrations, seed the database and start the API:
+
+~~~bash
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload --port 4000
-```
+~~~
 
-Interactive API documentation is at `/docs`. Set `CORS_ORIGIN` to the frontend origin. Cookies are marked Secure automatically in `NODE_ENV=staging` or `production`, matching Express. Never use the example secret in production.
+Interactive API documentation is available at http://localhost:4000/docs.
 
-## API compatibility
-- `GET /health`
-- `GET /api/v1/auth/options`
-- `POST /api/v1/auth/register`, `/login`, `/refresh`, `/logout`
-- `GET /api/v1/auth/me`
-- `GET /api/v1/users?limit=&offset=`
-- `PUT /api/v1/users/{id}/roles`
-- `GET /api/v1/roles`
-- `GET /api/v1/demo/map/states`, `/charts?type=`, `/tables`
+## API and security behaviour
 
-Success responses use `{success:true,data:{...}}`; errors use `{success:false,error:{code,message}}`. Cookie names, paths, CSRF header, permission keys and safe-user response shape follow Express.
+The implementation provides the CDIS health, authentication, user, role and demo endpoints. Success and error response envelopes, cookie names and paths, CSRF header, permission keys and safe-user response shape are intended to match Express.
 
-## Security and operations
-Access tokens are httpOnly cookies (15 minutes by default); refresh tokens are random 256-bit values, stored only as SHA-256 hashes and rotated on refresh. Reuse of a revoked refresh token revokes all active sessions for that user. The refresh cookie is scoped to `/api/v1/auth`; the readable CSRF cookie must be echoed in `X-CSRF-Token` for refresh, logout and role changes. Role permissions are loaded from the database for each authenticated request. Login is rate-limited to 10 attempts per 15 minutes per client IP and normalized email, and accounts lock after the configured number of failed attempts.
+Access tokens are stored in httpOnly cookies. Refresh tokens are random opaque values stored as SHA-256 hashes and rotated on refresh; reuse of a revoked refresh token revokes the user's active sessions. The refresh cookie is scoped to the authentication API path. The readable CSRF cookie must be echoed in X-CSRF-Token for protected state-changing requests.
 
-SlowAPI's default in-memory storage is suitable only for a single-process template deployment. Use shared Redis-backed rate limiting or a gateway policy for multi-worker/multi-instance production. Set `TRUST_PROXY_HOPS` only to the number of reverse proxies you control; do not trust arbitrary forwarded headers.
+SlowAPI's default in-memory rate-limit storage is suitable only for a single-process deployment. Multi-worker or multi-instance deployments need shared rate-limit storage or an upstream gateway policy. Configure TRUST_PROXY_HOPS only for proxies you control.
 
-## Migrations, seed and tests
-`alembic upgrade head` creates the schema. `python -m app.seed` idempotently seeds roles, permissions, optional initial admin (`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, both or neither), and synthetic map/chart/table data. Run `pytest` and `ruff check .`.
+## Commands and tests
 
-## Deployment boundary
+Run these from **back-end/fastapi**:
 
-The FastAPI backend currently has a local Compose overlay and can be exercised by the shared Playwright suite. The production image-publishing and deploy/rollback workflow still targets the established Express image; do not select FastAPI for production deployment until its image publishing, production Compose overlay, migration/rollback procedure and deployment workflow have been added and reviewed.
+~~~bash
+pytest
+ruff check .
+ruff format --check .   # only when Ruff formatting was enabled
+alembic upgrade head
+python -m app.seed
+~~~
 
-## Validation status
-The implementation targets the Express API contract. The FastAPI workflow and the shared frontend E2E suite must pass against this backend before declaring verified feature parity. Review proxy trust, rate-limit storage, secrets, TLS and database operations for each deployment.
+Ruff formatting is optional in the generated project. The CLI can add the Ruff format configuration when the user selects that option.
+
+## Compose and production deployment
+
+The local integrated stack uses **deployment/compose/compose.fastapi.yaml** as an overlay:
+
+~~~bash
+cd deployment
+CDIS_BACKEND=fastapi ./scripts/e2e-up.sh
+~~~
+
+The canonical CI publish job builds and publishes a FastAPI image. The production FastAPI overlay is **deployment/compose/compose.production.fastapi.yaml** and uses BACKEND_IMAGE_FASTAPI from **deployment/compose/.env.production**. The same publish job also publishes Vue, React and Express images. Deploy the selected image pair with:
+
+~~~bash
+./scripts/deploy.sh <frontend-version> <backend-version> [react|vue] [express|fastapi]
+~~~
+
+The deploy script runs the selected backend's migration/seed job before switching the application version. The FastAPI migration command is Alembic, not Prisma. The Prisma-specific resolve-failed-migration.sh helper does not resolve Alembic migration failures; investigate and recover FastAPI migration state using an Alembic/database procedure appropriate to the failure.
+
+Production deployment still requires real image names, server secrets, a configured server and an enabled self-hosted runner for automatic CD. See [deployment/README.md](../../deployment/README.md).

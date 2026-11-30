@@ -1,125 +1,89 @@
-# CDIS Frontend
+# React frontend
 
-React + TypeScript + Vite frontend for the CDIS Engineering Template.
+The default CDIS frontend implementation: React 19, TypeScript and Vite. It is one of two selectable frontends in the canonical template. The application uses the shared CDIS HTTP API contract and can be paired with either Express or FastAPI as declared in the root manifest.
 
-This repository was split out of the original `cdis-engineering-template` monorepo. The backend API lives in a sibling repository, [`cdis-backend`](https://github.com/WorkGaurav1/cdis-backend); production deployment topology lives in [`cdis-deployment`](https://github.com/WorkGaurav1/cdis-deployment).
+## Stack
 
----
+- React 19, TypeScript and Vite
+- React Router
+- TanStack Query and TanStack Table
+- React Hook Form and Zod
+- Axios with cookie credentials and coordinated token refresh
+- Tailwind CSS, Recharts and React-Leaflet
+- Vitest and React Testing Library
 
-## Technology Stack
+## Requirements and setup
 
-- React 19 + TypeScript (strict mode) + Vite
-- React Router (data router)
-- TanStack Query (server state) + TanStack Table
-- React Hook Form + Zod
-- Axios, with a token-refresh interceptor
-- Tailwind CSS
-- Recharts (charts) + React-Leaflet (maps)
-- Vitest + React Testing Library
+- Node.js 22 or newer
+- npm
+- A reachable CDIS-compatible backend; the supplied local backend setup uses MySQL
 
----
+From the repository root, start the local MySQL service:
 
-## Project Structure
+~~~bash
+docker compose -f deployment/compose/compose.dev.yaml up -d --wait
+~~~
 
-```text
-src/
-├── api/                client (axios instance, interceptors, error normalization)
-├── app/                app shell (Sidebar, Navbar, theme), providers, App.tsx entry
-├── auth/                auth context/provider, login + register pages, route guards, permission hooks
-├── config/              env validation, navigation config
-├── features/             one folder per feature module (dashboard, users, charts, graphs, tables, settings)
-├── layouts/              ProtectedLayout / PublicLayout
-├── lib/                  small app-wide utilities (logger)
-├── routes/               route tree, route guards composition
-└── shared/                cross-feature components (Chart, Map, DataTable), utils
-```
+Then configure and install the React application:
 
-**`dashboard`, `charts`, `graphs`, and `tables` are demonstration content** — backed by literal `/api/v1/demo/...` endpoints, meant to show real, working patterns for maps/charts/tables. Delete or replace them for a new project; see the CDIS Template repo's `docs/development/removing-a-feature.md`. `auth/`, `api/`, and `shared/` are foundational — keep those.
+~~~bash
+cd front-end/react
+cp .env.example .env
+npm ci
+npm run dev
+~~~
 
----
+The Vite development server normally listens on http://localhost:5173.
 
-## Prerequisites
+## Environment
 
-- Node.js 22+ (`engines` in `package.json`)
-- A reachable backend API (see [`cdis-backend`](https://github.com/WorkGaurav1/cdis-backend))
+The checked-in example contains:
 
----
+| Variable | Example/default | Purpose |
+|---|---|---|
+| VITE_APP_NAME | CDIS | UI and browser title |
+| VITE_APP_ENV | development | Frontend environment label |
+| VITE_API_BASE_URL | http://localhost:4000/api/v1 | Backend API base URL |
 
-## Install
+Set VITE_API_BASE_URL to the selected backend's API base URL. The Express and FastAPI development examples both use port 4000. Set the backend's CORS_ORIGIN to the exact frontend origin, normally http://localhost:5173.
 
-```bash
-npm install
-cp .env.example .env   # then point it at your backend — see below
-```
+Vite variables are embedded in the browser bundle. Never put secrets, database credentials or private tokens in frontend environment variables.
 
-### Environment variables
+## Commands
 
-All frontend env vars are prefixed `VITE_` and get baked into the build at build time — **never put anything here that shouldn't be visible in the browser** (no secrets; this is a public bundle).
+Run these from **front-end/react**:
 
-| Variable | Notes |
-|---|---|
-| `VITE_APP_NAME` | display name — sidebar, sign-in screens, browser tab |
-| `VITE_APP_ENV` | `development` \| `testing` \| `staging` \| `production` |
-| `VITE_API_BASE_URL` | the backend's `/api/v1` base URL — must match wherever `cdis-backend` is actually running |
-
----
-
-## Development
-
-```bash
-npm run dev       # Vite dev server, default port 5173
-```
-
-The backend's `CORS_ORIGIN` must exactly match this dev server's origin for requests to succeed.
-
----
-
-## Build / Preview
-
-```bash
-npm run build      # tsc -b (type-check) && vite build -> dist/
-npm run preview    # serve the production build locally, for smoke-testing before deploy
-```
-
----
-
-## Testing
-
-```bash
-npm test               # Vitest + React Testing Library, jsdom
-npm run test:coverage  # same, with coverage enforcement
-```
-
-Coverage thresholds are enforced in `vitest.config.ts`: an 85%/80% global floor, with a 95%/90% bar on security-critical files (`usePermission.ts`, `RequireAuth.tsx`, `RequirePermission.tsx`, `interceptors.ts`).
-
-End-to-end (Playwright) tests that exercise this app against a real running backend live in the [`cdis-deployment`](https://github.com/WorkGaurav1/cdis-deployment) repo, not here — they test the integrated system, not this app in isolation.
-
----
-
-## Lint
-
-```bash
+~~~bash
+npm ci
+npm run dev
 npm run lint
-```
+npm test
+npm run test:coverage
+npm run build
+npm run preview
+~~~
 
----
+The build script runs TypeScript project checks and then creates the production Vite bundle in dist/.
 
-## Architecture notes
+## Source layout
 
-- **Auth state** lives in `AuthContext`/`AuthProvider` (React Query under the hood for the session-restore call), not Redux/Zustand — there's exactly one piece of global client state that matters (who's logged in), and Context is enough for that.
-- **API errors** are normalized to a single `ApiError` shape by `api/client/interceptors.ts` before UI code ever sees them — components never handle raw Axios errors.
-- **Registration** (`/register`) is only linked from the sign-in page when the backend reports `selfRegistration: true` (`GET /auth/options`).
-- **Users** (account menu, `users:read`) lists accounts; holders of `roles:manage` can change anyone else's roles there.
-- **A 401 gets one silent retry** via a refresh-token call before the UI treats the session as expired (see `interceptors.ts`) — concurrent 401s share a single in-flight refresh to avoid tripping the backend's refresh-token reuse detection.
+~~~text
+src/
+├── api/          API client, interceptors, error normalization and types
+├── app/          application shell, providers and app entry
+├── auth/         authentication state, forms, route guards and permissions
+├── config/       environment and navigation configuration
+├── features/     dashboard, users, charts, graphs, tables and settings
+├── layouts/      public and protected layouts
+├── lib/          shared utilities
+├── routes/       route tree and route-guard composition
+└── shared/       cross-feature components and utilities
+~~~
 
----
+The dashboard, charts, graphs and tables are demonstration features backed by the demo API. Authentication, API infrastructure and shared components are foundational. Before removing or changing a feature, inspect its frontend routes and the matching backend demo endpoints.
 
-## References
+## Integrated testing and deployment
 
-- React — https://react.dev
-- Vite — https://vite.dev
-- TypeScript — https://www.typescriptlang.org
-- TanStack Query — https://tanstack.com/query
-- React Hook Form — https://react-hook-form.com
-- Zod — https://zod.dev
-- Axios — https://axios-http.com
+The shared Playwright suite lives in **deployment/e2e/** and tests the full browser-to-frontend-to-backend flow. The repository CI exercises React + Express; the FastAPI backend workflow exercises React + FastAPI.
+
+For the local containerized stack and production image deployment, see [deployment/README.md](../../deployment/README.md). The Vue implementation has its own [README](../vue/README.md).

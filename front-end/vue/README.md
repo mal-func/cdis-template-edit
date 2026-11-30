@@ -1,6 +1,6 @@
-# CDIS Vue frontend
+# Vue frontend
 
-This is the Vue 3 + TypeScript alternative frontend for the CDIS engineering template. It consumes the same Express API as `front-end/react/`; it does not introduce a second backend or change the API contract.
+The alternative CDIS frontend implementation: Vue 3, TypeScript and Vite. It follows the same CDIS HTTP API contract as the React frontend and is declared as the **vue** frontend in the root manifest. It can be paired with Express or FastAPI when that combination is selected in the manifest.
 
 ## Stack
 
@@ -9,46 +9,83 @@ This is the Vue 3 + TypeScript alternative frontend for the CDIS engineering tem
 - TanStack Vue Query for server state and cache invalidation
 - Axios with cookie credentials, CSRF headers and coordinated refresh-token rotation
 - Zod for client-side form validation
-- ECharts for graphs and charts
-- Leaflet for the India district maps
+- ECharts for charts and graphs
+- Leaflet for maps
 
-## Local development
+## Requirements and local development
 
-```sh
+- Node.js 22 or newer
+- npm
+- A reachable Express or FastAPI backend implementing the CDIS API contract
+
+From the repository root, start the local MySQL service:
+
+~~~bash
+docker compose -f deployment/compose/compose.dev.yaml up -d --wait
+~~~
+
+Then run the Vue app:
+
+~~~bash
+cd front-end/vue
 cp .env.example .env
-npm install
+npm ci
 npm run dev
-```
+~~~
 
-Set `VITE_API_BASE_URL` to the Express API base URL (including its `/api/v1` prefix). The backend must allow credentialed CORS requests from the Vite origin.
+The Vite development server normally listens on http://localhost:5173.
 
-## Docker / Compose
+## Environment
 
-The Vue Dockerfile serves the built SPA through Nginx. To use it with the existing local Compose stack, set the build-context override in `deployment/compose/.env`:
+The checked-in example contains:
 
-```dotenv
-FRONTEND_BUILD_CONTEXT=../../front-end/vue
-```
+| Variable | Example/default | Purpose |
+|---|---|---|
+| VITE_APP_NAME | CDIS | UI and browser title |
+| VITE_APP_ENV | development | Frontend environment label |
+| VITE_API_BASE_URL | http://localhost:4000/api/v1 | Backend API base URL |
 
-Then build and start the same Compose services from the repository root:
+Set VITE_API_BASE_URL to the selected backend's API base URL. For local development, set the backend's CORS_ORIGIN to the exact Vite origin. Never put secrets in Vite environment variables; they are exposed to the browser.
 
-```sh
-docker compose -f deployment/compose/compose.yaml build frontend
-docker compose -f deployment/compose/compose.yaml up -d
-```
+## Commands
 
-The existing Apache reverse proxy and Express backend remain unchanged.
+Run these from **front-end/vue**:
 
-## Checks
-
-```sh
+~~~bash
+npm ci
+npm run dev
 npm run lint
 npm test
 npm run build
-```
+npm run preview
+~~~
 
-The Vue app deliberately shares API endpoints and the backend's cookie-based authentication model with the React frontend. Access control in the router and UI is a usability layer; the Express backend remains the security boundary and must enforce permissions itself.
+The build script runs vue-tsc and then creates the production Vite bundle.
 
-## Feature coverage
+## Docker Compose
 
-The Vue app includes login/registration, session restoration, silent refresh, permission-gated routes, dashboard map visualizations, charts, graphs, searchable/sortable/paginated tables, user listing/role assignment and account settings. The included unit tests cover form schemas, permission checks and map tier/color helpers. Component, integration and browser E2E parity still need to be added and run before calling the two frontends fully verified equivalents.
+The base local Compose stack defaults to React. To build the Vue frontend instead, set this in **deployment/compose/.env**:
+
+~~~dotenv
+FRONTEND_BUILD_CONTEXT=../../front-end/vue
+~~~
+
+Then run the integrated stack from **deployment/**:
+
+~~~bash
+./scripts/e2e-up.sh
+~~~
+
+To use FastAPI as well, keep the Vue build-context setting and run:
+
+~~~bash
+CDIS_BACKEND=fastapi ./scripts/e2e-up.sh
+~~~
+
+The script uses the base Compose file and adds the FastAPI overlay when CDIS_BACKEND=fastapi.
+
+## Feature and validation notes
+
+The Vue application includes authentication, session restoration, permission-gated routes, dashboard maps, charts, graphs, tables, user/role management and account settings. Its component and browser-test coverage is not identical to React's; use the Vue workflow and shared browser-suite results rather than assuming feature or test parity.
+
+The repository's Vue + Express and Vue + FastAPI browser combinations are exercised by **.github/workflows/four-stack-e2e.yml**. For deployment configuration and the production image overlay, see [deployment/README.md](../../deployment/README.md).
