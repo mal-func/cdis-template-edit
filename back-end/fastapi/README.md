@@ -1,53 +1,64 @@
-# CDIS FastAPI backend
+# FastAPI backend
 
-Python/FastAPI alternative to Express. It implements the same versioned API routes and response envelope, with SQLAlchemy models mapped to the same logical tables and camelCase database columns as the Prisma schema.
+This directory contains the Python alternative to the default Express backend. It is selected with the `fastapi` backend ID in `cdis-template.json`. It implements the shared versioned API contract used by the React and Vue frontends, including authentication, role/permission behavior and demonstration endpoints.
 
 ## Stack
-- Python 3.12+, FastAPI, Pydantic Settings
-- SQLAlchemy 2 async ORM + MySQL (`asyncmy`)
+
+- Python 3.12+ and FastAPI
+- Pydantic Settings
+- SQLAlchemy 2 async ORM with MySQL through `asyncmy`
 - Alembic migrations
-- JWT access tokens, bcrypt password hashes, SHA-256 hashed opaque refresh tokens
+- JWT access cookies and hashed, rotating opaque refresh tokens
 - CSRF double-submit cookies, account lockout, rate limiting and security headers
 - Pytest and Ruff
 
 ## Local setup
+
+Start the MySQL development service from the repository root:
+
+```bash
+docker compose -f deployment/compose/compose.dev.yaml up -d --wait
+```
+
+Then, from this directory:
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env
-# Set JWT_ACCESS_SECRET to a unique random value of at least 32 characters.
-# Start MySQL using deployment/compose/compose.dev.yaml.
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload --port 4000
 ```
 
-Interactive API documentation is at `/docs`. Set `CORS_ORIGIN` to the frontend origin. Cookies are marked Secure automatically in `NODE_ENV=staging` or `production`, matching Express. Never use the example secret in production.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. The API listens on port `4000`; interactive OpenAPI documentation is available at `/docs`.
 
-## API compatibility
-- `GET /health`
-- `GET /api/v1/auth/options`
-- `POST /api/v1/auth/register`, `/login`, `/refresh`, `/logout`
-- `GET /api/v1/auth/me`
-- `GET /api/v1/users?limit=&offset=`
-- `PUT /api/v1/users/{id}/roles`
-- `GET /api/v1/roles`
-- `GET /api/v1/demo/map/states`, `/charts?type=`, `/tables`
-
-Success responses use `{success:true,data:{...}}`; errors use `{success:false,error:{code,message}}`. Cookie names, paths, CSRF header, permission keys and safe-user response shape follow Express.
-
-## Security and operations
-Access tokens are httpOnly cookies (15 minutes by default); refresh tokens are random 256-bit values, stored only as SHA-256 hashes and rotated on refresh. Reuse of a revoked refresh token revokes all active sessions for that user. The refresh cookie is scoped to `/api/v1/auth`; the readable CSRF cookie must be echoed in `X-CSRF-Token` for refresh, logout and role changes. Role permissions are loaded from the database for each authenticated request. Login is rate-limited to 10 attempts per 15 minutes per client IP and normalized email, and accounts lock after the configured number of failed attempts.
-
-SlowAPI's default in-memory storage is suitable only for a single-process template deployment. Use shared Redis-backed rate limiting or a gateway policy for multi-worker/multi-instance production. Set `TRUST_PROXY_HOPS` only to the number of reverse proxies you control; do not trust arbitrary forwarded headers.
+Set `CORS_ORIGIN` to the selected frontend origin and replace `JWT_ACCESS_SECRET` with a unique random value of at least 32 characters. The example file documents the available environment variables.
 
 ## Migrations, seed and tests
-`alembic upgrade head` creates the schema. `python -m app.seed` idempotently seeds roles, permissions, optional initial admin (`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, both or neither), and synthetic map/chart/table data. Run `pytest` and `ruff check .`.
 
-## Deployment boundary
+- `alembic upgrade head` applies the committed database migrations.
+- `python -m app.seed` idempotently seeds roles, permissions, optional initial-admin data and synthetic demonstration data.
+- `pytest` runs the backend tests.
+- `ruff check .` runs lint checks.
+- `ruff format .` is available when Ruff formatting is enabled for the project; the base template does not add a `[tool.ruff.format]` section by default.
 
-The FastAPI backend currently has a local Compose overlay and can be exercised by the shared Playwright suite. The production image-publishing and deploy/rollback workflow still targets the established Express image; do not select FastAPI for production deployment until its image publishing, production Compose overlay, migration/rollback procedure and deployment workflow have been added and reviewed.
+## API compatibility
 
-## Validation status
-The implementation targets the Express API contract. The FastAPI workflow and the shared frontend E2E suite must pass against this backend before declaring verified feature parity. Review proxy trust, rate-limit storage, secrets, TLS and database operations for each deployment.
+The implementation provides the health, authentication, user, role and demo API routes documented in the routers under `app/routers/`. Success and error response envelopes, cookie behavior, CSRF header and permission keys are intended to match Express. The shared browser integration workflows exercise React + FastAPI and Vue + FastAPI; inspect their latest results for the commit being evaluated.
+
+## Deployment status and operational cautions
+
+FastAPI has a Dockerfile, a local Compose overlay (`deployment/compose/compose.fastapi.yaml`), a production Compose overlay (`deployment/compose/compose.production.fastapi.yaml`), and a dedicated GHCR image publishing step in the root CI workflow. The deployment script selects the FastAPI production overlay when `fastapi` is selected. This means the repository contains a production deployment path; it does not by itself prove that a live production server has been configured or deployed.
+
+SlowAPI's default in-memory rate-limit storage is suitable only for a single-process deployment. Use shared storage or an upstream gateway policy for multi-worker or multi-instance production. Set `TRUST_PROXY_HOPS` only to the number of trusted proxies in front of the app. Review secrets, TLS, database backups and migration compatibility before production use.
+
+## Related documentation
+
+- [Template overview](../../README.md)
+- [Express backend](../express/README.md)
+- [React frontend](../../front-end/react/README.md)
+- [Vue frontend](../../front-end/vue/README.md)
+- [Deployment](../../deployment/README.md)
+- [Security standards](../../docs/standards/security.md)
