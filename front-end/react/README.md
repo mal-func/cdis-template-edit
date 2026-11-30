@@ -16,7 +16,7 @@ The default CDIS frontend implementation: React 19, TypeScript and Vite. It is o
 
 - Node.js 22 or newer
 - npm
-- A reachable CDIS-compatible backend and MySQL database
+- A reachable CDIS-compatible backend; the supplied local backend setup uses MySQL
 
 From the repository root, start the local MySQL service:
 
