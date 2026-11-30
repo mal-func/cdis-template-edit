@@ -1,126 +1,101 @@
-# Start here
+# Start here: working on the CDIS template
 
-This guide is the entry point for working with the current modular CDIS template. The repository contains two selectable frontends (React and Vue) and two selectable backends (Express and FastAPI). The supported pairings are declared in the root `cdis-template.json` manifest.
+This guide is for contributors working on the canonical **mal-func/cdis-template-edit** repository. The project is a modular template with two frontend implementations and two backend implementations; React + Express is the default, not the only supported stack.
 
-## 1. Choose a stack
+## 1. Understand the repository
 
-| Frontend | Backend |
-|---|---|
-| React | Express (default) |
-| React | FastAPI |
-| Vue | Express |
-| Vue | FastAPI |
+~~~text
+.
+├── front-end/react/     React implementation
+├── front-end/vue/       Vue implementation
+├── back-end/express/    Express implementation
+├── back-end/fastapi/    FastAPI implementation
+├── deployment/          Compose, reverse proxy, scripts and Playwright E2E
+├── docs/                Architecture, development and engineering standards
+└── cdis-template.json   Manifest consumed by the CDIS CLI
+~~~
 
-Use the implementation READMEs for their specific setup and commands:
-- [React](../front-end/react/README.md)
-- [Vue](../front-end/vue/README.md)
-- [Express](../back-end/express/README.md)
-- [FastAPI](../back-end/fastapi/README.md)
+The manifest is the source of truth for technology IDs, defaults, component paths, compatibility and tooling options. Before changing a stack, inspect the manifest and the generated-project workflow.
 
-## 2. Prerequisites
+## 2. Requirements
 
 - Git
-- Node.js 22+ and npm for either frontend and the Express backend
-- Python 3.12+ for the FastAPI backend
-- Docker Engine/Desktop with Compose v2 for MySQL and the integrated stack
+- Node.js 22+ and npm for React, Vue, Express and deployment tooling
+- Python 3.12+ for FastAPI
+- Docker Engine/Desktop with Compose v2 for database and integrated-stack testing
+- Bash for deployment scripts (Linux/macOS, WSL or Git Bash)
 
-## 3. Start the development database
+## 3. Choose a local development path
 
-From the repository root:
+### React + Express (default)
 
-```bash
+Start MySQL from the repository root:
+
+~~~bash
 docker compose -f deployment/compose/compose.dev.yaml up -d --wait
-```
+~~~
 
-This starts the MySQL development service on `localhost:3308`. The selected application `.env.example` files contain the local connection settings; replace secrets for non-disposable environments.
+Install and configure the Express backend:
 
-## 4. Start the selected backend
-
-### Express
-
-From `back-end/express/`:
-
-```bash
+~~~bash
+cd back-end/express
 npm ci
 cp .env.example .env
 npx prisma generate
 npx prisma migrate deploy
 npm run prisma:seed
 npm run dev
-```
+~~~
 
-### FastAPI
+In a second terminal, install and start React:
 
-From `back-end/fastapi/`:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env
-alembic upgrade head
-python -m app.seed
-uvicorn app.main:app --reload --port 4000
-```
-
-On Windows PowerShell, activate the FastAPI virtual environment with `.venv\Scripts\Activate.ps1`.
-
-## 5. Start the selected frontend
-
-From `front-end/react/` or `front-end/vue/`, as appropriate:
-
-```bash
+~~~bash
+cd front-end/react
 npm ci
 cp .env.example .env
 npm run dev
-```
+~~~
 
-The frontend dev server defaults to `http://localhost:5173`; both frontends use the API base URL configured by `VITE_API_BASE_URL`. Ensure the backend `CORS_ORIGIN` matches the frontend origin.
+The backend defaults to port 4000 and React's Vite server defaults to port 5173. The backend CORS_ORIGIN must match the frontend origin.
 
-## 6. Run checks
+### Other combinations
 
-React or Vue:
+- Vue + Express: follow [Vue](../front-end/vue/README.md) and [Express](../back-end/express/README.md).
+- React + FastAPI: follow [React](../front-end/react/README.md) and [FastAPI](../back-end/fastapi/README.md).
+- Vue + FastAPI: follow the Vue and FastAPI guides.
 
-```bash
-npm run lint
-npm test
-npm run build
-```
+Each app's README contains its stack-specific setup and checks. For a containerized full-stack run, see [deployment/README.md](../deployment/README.md).
 
-Express:
+## 4. Validate before opening a PR
 
-```bash
-npm run lint
-npm run build
-npm run test:all
-```
+Run the checks for the implementation you changed:
+- React: npm run lint, npm test, npm run build.
+- Vue: npm run lint, npm test, npm run build.
+- Express: npm run lint, npm run build, npm test; run npm run test:all when the MySQL test database is prepared.
+- FastAPI: ruff check ., pytest and alembic upgrade head.
+- Integrated stack: run the shared Playwright suite against the relevant frontend/backend combination.
 
-FastAPI:
+The GitHub workflows provide additional validation. Read the workflow file itself to see exactly which combinations and checks are run for the commit under review.
 
-```bash
-ruff check .
-pytest
-```
+## 5. Template and CLI relationship
 
-Run the integrated Docker and Playwright suite using [the deployment guide](../deployment/README.md).
+This repository is the canonical template source. The CLI in [mal-func/package-manager](https://github.com/mal-func/package-manager) reads **cdis-template.json**, downloads the selected frontend and backend implementations, adds the shared deployment/docs components and copies the generated-project CI workflow.
 
-## 7. Generate a new project
+When changing paths, manifest IDs, tooling options or included files, verify that the CLI can still generate a project from the updated manifest. Keep generated-project instructions accurate for all supported combinations.
 
-Use the [CDIS project manager](https://github.com/mal-func/package-manager):
+## 6. Production and exports
 
-```bash
-npm create cdis@latest
-npm create cdis@latest my-project
-npm create cdis@latest -- my-project --frontend vue --backend fastapi
-```
+The root CI workflow validates the template and publishes the four stack-specific images to GHCR after its required checks succeed. Production deployment still needs server configuration and a registered self-hosted runner; automatic CD is disabled until DEPLOY_ENABLED is set to true.
 
-## 8. Before opening a pull request
+The optional **scripts/export-to-repos.sh** script exports only the older React, Express and deployment directories to standalone repositories. It does not represent the modular CLI generation path and does not export Vue or FastAPI.
 
-Run the checks for every implementation you changed. The GitHub Actions workflows also validate the additional frontend/backend implementations and integrated combinations. Check the latest workflow results rather than assuming a workflow definition means a check has passed.
+## 7. Further reading
 
-## Further reading
-
-- [Architecture](architecture/)
-- [Development guides](development/)
-- [Engineering standards](standards/README_Standards.md)
+- [Template README](../README.md)
+- [React frontend](../front-end/react/README.md)
+- [Vue frontend](../front-end/vue/README.md)
+- [Express backend](../back-end/express/README.md)
+- [FastAPI backend](../back-end/fastapi/README.md)
 - [Deployment](../deployment/README.md)
+- [Architecture documentation](architecture/)
+- [Engineering standards](standards/)
