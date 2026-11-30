@@ -7,7 +7,7 @@ The default CDIS backend implementation: Node.js, Express 5, TypeScript and Pris
 - Node.js 22 or newer and Express 5
 - TypeScript
 - MySQL 8 and Prisma ORM
-- JWT access and rotating refresh tokens in secure cookie-based sessions
+- JWT access and rotating refresh tokens in HttpOnly cookie-based sessions (the Secure cookie flag is enabled in staging and production)
 - CSRF double-submit protection, RBAC and request validation with Zod
 - Vitest for unit and MySQL integration tests
 - Pino structured logging
