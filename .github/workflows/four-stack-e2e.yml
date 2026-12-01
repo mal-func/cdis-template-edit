@@ -18,6 +18,8 @@ jobs:
             backend: express
           - frontend: vue
             backend: fastapi
+          - frontend: react
+            backend: fastapi
 
     steps:
       - name: Check out repository
