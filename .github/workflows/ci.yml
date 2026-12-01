@@ -6,6 +6,7 @@ on:
   pull_request:
 
 # Stage order is locked (see docs/standards/testing.md):
+# Required CI also calls clean-install validation and the cross-stack Vue E2E matrix.
 # lint -> type check -> tests -> build -> Playwright -> coverage -> security checks.
 # One job, ordered steps -> the order above is guaranteed by construction.
 jobs:
