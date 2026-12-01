@@ -1,23 +1,8 @@
 name: Vue Backend Integration
 
 on:
-  pull_request:
-    paths:
-      - "front-end/react/**"
-      - "front-end/vue/**"
-      - "back-end/express/**"
-      - "back-end/fastapi/**"
-      - "deployment/**"
-      - ".github/workflows/four-stack-e2e.yml"
-  push:
-    branches: ["main"]
-    paths:
-      - "front-end/react/**"
-      - "front-end/vue/**"
-      - "back-end/express/**"
-      - "back-end/fastapi/**"
-      - "deployment/**"
-      - ".github/workflows/four-stack-e2e.yml"
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   e2e:
@@ -32,6 +17,8 @@ jobs:
           - frontend: vue
             backend: express
           - frontend: vue
+            backend: fastapi
+          - frontend: react
             backend: fastapi
 
     steps:

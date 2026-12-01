@@ -5,7 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # Stage order is locked (see docs/standards/testing.md):
+# Required CI also calls clean-install validation and the cross-stack Vue E2E matrix.
 # lint -> type check -> tests -> build -> Playwright -> coverage -> security checks.
 # One job, ordered steps -> the order above is guaranteed by construction.
 jobs:
@@ -313,8 +318,16 @@ jobs:
           python -m app.seed
           python -m app.seed
 
+  vue-integration-e2e:
+    name: Vue + Express/FastAPI browser E2E
+    uses: ./.github/workflows/four-stack-e2e.yml
+
+  template-install-validation:
+    name: Template clean-install validation
+    uses: ./.github/workflows/cdis-generated.yml
+
   publish:
-    needs: [ci, validate-additional-stacks]
+    needs: [ci, validate-additional-stacks, vue-integration-e2e, template-install-validation]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -1,9 +1,7 @@
 name: CDIS generated project CI
 
 on:
-  push:
-    branches: [main, master]
-  pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -14,8 +12,8 @@ jobs:
     name: Frontend checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Install and validate frontend
@@ -29,7 +27,7 @@ jobs:
             echo 'No supported frontend directory found' >&2
             exit 1
           fi
-          npm install
+          npm ci
           npm run lint
           npm run format:check --if-present
           npm test --if-present
@@ -39,12 +37,12 @@ jobs:
     name: Backend checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         if: ${{ hashFiles('back-end/express/package.json') != '' }}
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: ${{ hashFiles('back-end/fastapi/pyproject.toml') != '' }}
         with:
           python-version: '3.12'
@@ -53,7 +51,7 @@ jobs:
         shell: bash
         run: |
           cd back-end/express
-          npm install
+          npm ci
           npx prisma generate
           npm run lint
           npm run format:check --if-present
