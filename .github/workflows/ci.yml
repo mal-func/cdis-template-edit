@@ -317,8 +317,12 @@ jobs:
     name: Vue + Express/FastAPI browser E2E
     uses: ./.github/workflows/four-stack-e2e.yml
 
+  template-install-validation:
+    name: Template clean-install validation
+    uses: ./.github/workflows/cdis-generated.yml
+
   publish:
-    needs: [ci, validate-additional-stacks, vue-integration-e2e]
+    needs: [ci, validate-additional-stacks, vue-integration-e2e, template-install-validation]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
