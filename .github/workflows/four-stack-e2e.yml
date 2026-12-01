@@ -6,7 +6,7 @@ on:
 
 jobs:
   e2e:
-    name: Vue + ${{ matrix.backend }}
+    name: ${{ matrix.frontend }} + ${{ matrix.backend }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
