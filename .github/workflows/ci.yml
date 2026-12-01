@@ -313,8 +313,12 @@ jobs:
           python -m app.seed
           python -m app.seed
 
+  vue-integration-e2e:
+    name: Vue + Express/FastAPI browser E2E
+    uses: ./.github/workflows/four-stack-e2e.yml
+
   publish:
-    needs: [ci, validate-additional-stacks]
+    needs: [ci, validate-additional-stacks, vue-integration-e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
