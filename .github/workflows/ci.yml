@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # Stage order is locked (see docs/standards/testing.md):
 # Required CI also calls clean-install validation and the cross-stack Vue E2E matrix.
 # lint -> type check -> tests -> build -> Playwright -> coverage -> security checks.
