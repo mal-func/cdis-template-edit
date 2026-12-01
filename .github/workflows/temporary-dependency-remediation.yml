@@ -5,6 +5,9 @@ on:
     branches: [fix/npm-audit-dependencies]
     paths:
       - .github/workflows/temporary-dependency-remediation.yml
+      - back-end/express/package.json
+      - front-end/react/package.json
+      - deployment/package.json
 
 permissions:
   contents: write
@@ -22,22 +25,33 @@ jobs:
         with:
           node-version: 22
 
-      # npm 10.9.x can fail in Arborist while resolving this dependency
-      # graph during "npm audit fix". Use npm 11 only for maintainer-side
-      # lockfile remediation; do not change the npm version required by
-      # developers who install the committed lockfiles.
+      # The current advisories affect Vitest through 4.1.11. Move both
+      # template variants to the patched 4.1.12 release before remediation.
+      # npm 11 is used only to update maintainer lockfiles; consumer CI
+      # compatibility is checked with the repository's default npm 10.
       - name: Update vulnerable dependency resolutions
         shell: bash
         run: |
           set -euo pipefail
           npx --yes npm@11.6.0 --version
-          for dir in back-end/express front-end/react deployment; do
-            echo "=== Updating $dir with npm 11.6.0 ==="
-            (cd "$dir" && npx --yes npm@11.6.0 audit fix --no-fund --no-progress)
+
+          for dir in back-end/express front-end/react; do
+            echo "=== Refreshing $dir lockfile for patched Vitest ==="
+            (
+              cd "$dir"
+              npx --yes npm@11.6.0 install --package-lock-only --ignore-scripts --no-audit --no-fund
+              npx --yes npm@11.6.0 audit fix --no-fund --no-progress
+            )
           done
 
-      # Prove the resulting lockfiles can be installed by the repository's
-      # existing Node 22/npm 10 CI runtime. Developers should not need npm 11.
+          echo "=== Updating deployment tooling ==="
+          (
+            cd deployment
+            npx --yes npm@11.6.0 audit fix --no-fund --no-progress
+          )
+
+      # Prove the committed lockfiles install and pass a complete audit with
+      # the default npm shipped alongside Node 22. No legacy peer-deps flags.
       - name: Verify npm 10 clean installs and dependency audits
         shell: bash
         run: |
@@ -46,7 +60,7 @@ jobs:
           for dir in back-end/express front-end/react deployment; do
             echo "=== Verifying $dir with the default npm ==="
             (cd "$dir" && npm ci --no-audit --no-fund)
-            (cd "$dir" && npm audit --audit-level=high)
+            (cd "$dir" && npm audit)
           done
 
       - name: Commit updated manifests and lockfiles
