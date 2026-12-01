@@ -17,25 +17,38 @@ jobs:
         with:
           ref: fix/npm-audit-dependencies
           token: ${{ secrets.GITHUB_TOKEN }}
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Apply compatible security updates
+
+      # npm 10.9.x can fail in Arborist while resolving this dependency
+      # graph during "npm audit fix". Use npm 11 only for maintainer-side
+      # lockfile remediation; do not change the npm version required by
+      # developers who install the committed lockfiles.
+      - name: Update vulnerable dependency resolutions
         shell: bash
         run: |
           set -euo pipefail
+          npx --yes npm@11.6.0 --version
           for dir in back-end/express front-end/react deployment; do
-            echo "=== Updating $dir ==="
-            (cd "$dir" && npm audit fix --no-fund --no-progress)
+            echo "=== Updating $dir with npm 11.6.0 ==="
+            (cd "$dir" && npx --yes npm@11.6.0 audit fix --no-fund --no-progress)
           done
-      - name: Verify dependency audits
+
+      # Prove the resulting lockfiles can be installed by the repository's
+      # existing Node 22/npm 10 CI runtime. Developers should not need npm 11.
+      - name: Verify npm 10 clean installs and dependency audits
         shell: bash
         run: |
           set -euo pipefail
+          echo "Verification npm: $(npm --version)"
           for dir in back-end/express front-end/react deployment; do
-            echo "=== Auditing $dir ==="
+            echo "=== Verifying $dir with the default npm ==="
+            (cd "$dir" && npm ci --no-audit --no-fund)
             (cd "$dir" && npm audit --audit-level=high)
           done
+
       - name: Commit updated manifests and lockfiles
         run: |
           git config user.name "github-actions[bot]"
