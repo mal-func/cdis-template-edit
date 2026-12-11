@@ -27,7 +27,7 @@ The manifest also declares optional libraries for each selected implementation. 
 
 - React UI: keep the existing Tailwind/Radix setup (default), add Material UI, or add Ant Design.
 - Vue UI: keep the existing styles (default), add PrimeVue, or add Element Plus. The CLI installs the packages and registers the Vue plugin/theme where required.
-- Express validation: keep the existing Zod schemas (default), or additionally install Joi and generate a Joi request-validation middleware helper. Choosing Joi does **not** rewrite the existing Zod schemas.
+- Express validation: keep the existing Zod implementation (default), or switch to Joi. The Joi selection replaces the request DTO schemas and validation middleware, moves Zod to development dependencies for the existing validation tests, and preserves the same validation contract.
 - FastAPI validation: Pydantic remains the native/default validation system used by FastAPI; no alternative validator is offered in this first integration.
 
 Examples:
