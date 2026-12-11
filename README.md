@@ -23,21 +23,26 @@ The manifest is the source of truth for technology IDs, defaults, component path
 
 ## Optional frontend and backend libraries
 
-The manifest also declares optional libraries for each selected implementation. The CLI prompts only for choices supported by the selected frontend/backend; defaults preserve the existing template.
+The manifest declares optional libraries for each selected implementation. Defaults preserve the existing template.
 
-- React UI: keep the existing Tailwind/Radix setup (default), add Material UI, or add Ant Design.
-- Vue UI: keep the existing styles (default), add PrimeVue, or add Element Plus. The CLI installs the packages and registers the Vue plugin/theme where required.
-- Express validation: keep the existing Zod implementation (default), or switch to Joi. The Joi selection replaces the request DTO schemas and validation middleware, moves Zod to development dependencies for the existing validation tests, and preserves the same validation contract.
-- FastAPI validation: Pydantic remains the native/default validation system used by FastAPI; no alternative validator is offered in this first integration.
+- React UI: keep Tailwind/Radix (default), or add Material UI, Chakra UI, Ant Design or Mantine. The CLI installs dependencies and configures the root provider for MUI, Chakra UI and Mantine.
+- Vue UI: keep the existing styles (default), or add PrimeVue, Element Plus, Vuetify, Quasar or Naive UI. The CLI registers PrimeVue, Element Plus and Vuetify; Quasar also receives its Vite plugin and Sass setup. Naive UI is available through component imports.
+- Express validation: Zod (default) or Joi.
+- FastAPI validation: Pydantic, the native/default FastAPI validation system.
+
+shadcn/ui and shadcn-vue are deliberately treated as a separate source-generation integration, not ordinary dependencies. They require generated component source, aliases and styling configuration.
 
 Examples:
 
 ```bash
-cdis create my-app --frontend react --backend express --frontend-ui mui --backend-validation joi
-cdis create my-app --frontend vue --backend fastapi --frontend-ui primevue
+cdis create my-app --frontend react --backend express --frontend-ui chakra
+cdis create my-app --frontend react --backend express --frontend-ui mantine
+cdis create my-app --frontend vue --backend fastapi --frontend-ui vuetify
+cdis create my-app --frontend vue --backend fastapi --frontend-ui quasar
+cdis create my-app --frontend vue --backend fastapi --frontend-ui naive-ui
 ```
 
-Library IDs and dependency versions are declared in `cdis-template.json`; the CLI applies the selected dependencies and regenerates affected npm lockfiles. A library choice is not silently enabled in projects generated from older template tags.
+Library IDs and dependency versions are declared in `cdis-template.json`; the CLI applies selected dependencies and provider/plugin configuration, then regenerates affected npm lockfiles. The existing defaults do not alter generated projects.
 
 ## Repository layout
 
