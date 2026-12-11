@@ -20,6 +20,25 @@ The root manifest, **cdis-template.json**, declares all four frontend/backend co
 
 The manifest is the source of truth for technology IDs, defaults, component paths, compatibility and developer-tooling choices. React and Express are the defaults.
 
+
+## Optional frontend and backend libraries
+
+The manifest also declares optional libraries for each selected implementation. The CLI prompts only for choices supported by the selected frontend/backend; defaults preserve the existing template.
+
+- React UI: keep the existing Tailwind/Radix setup (default), add Material UI, or add Ant Design.
+- Vue UI: keep the existing styles (default), add PrimeVue, or add Element Plus. The CLI installs the packages and registers the Vue plugin/theme where required.
+- Express validation: keep the existing Zod schemas (default), or additionally install Joi and generate a Joi request-validation middleware helper. Choosing Joi does **not** rewrite the existing Zod schemas.
+- FastAPI validation: Pydantic remains the native/default validation system used by FastAPI; no alternative validator is offered in this first integration.
+
+Examples:
+
+```bash
+cdis create my-app --frontend react --backend express --frontend-ui mui --backend-validation joi
+cdis create my-app --frontend vue --backend fastapi --frontend-ui primevue
+```
+
+Library IDs and dependency versions are declared in `cdis-template.json`; the CLI applies the selected dependencies and regenerates affected npm lockfiles. A library choice is not silently enabled in projects generated from older template tags.
+
 ## Repository layout
 
 ~~~text
