@@ -203,7 +203,7 @@
             },
             {
               "id": "joi",
-              "name": "Joi (additional validation helper; existing Zod schemas retained)",
+              "name": "Joi",
               "default": false,
               "dependencies": {
                 "joi": "^18.0.1"
