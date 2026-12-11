@@ -155,6 +155,26 @@
               "dependencies": {
                 "antd": "^5.27.6"
               }
+            },
+            {
+              "id": "chakra",
+              "name": "Chakra UI",
+              "default": false,
+              "dependencies": {
+                "@chakra-ui/react": "^3.0.0",
+                "@emotion/react": "^11.14.0"
+              },
+              "setup": "chakra"
+            },
+            {
+              "id": "mantine",
+              "name": "Mantine",
+              "default": false,
+              "dependencies": {
+                "@mantine/core": "^8.0.0",
+                "@mantine/hooks": "^8.0.0"
+              },
+              "setup": "mantine"
             }
           ]
         }
@@ -186,6 +206,37 @@
                 "element-plus": "^2.9.3"
               },
               "setup": "element-plus"
+            },
+            {
+              "id": "vuetify",
+              "name": "Vuetify",
+              "default": false,
+              "dependencies": {
+                "vuetify": "^3.10.0"
+              },
+              "setup": "vuetify"
+            },
+            {
+              "id": "quasar",
+              "name": "Quasar",
+              "default": false,
+              "dependencies": {
+                "quasar": "^2.20.0"
+              },
+              "devDependencies": {
+                "@quasar/vite-plugin": "^2.0.0",
+                "sass-embedded": "^1.93.2"
+              },
+              "setup": "quasar"
+            },
+            {
+              "id": "naive-ui",
+              "name": "Naive UI",
+              "default": false,
+              "dependencies": {
+                "naive-ui": "^2.42.0",
+                "@css-render/vue3-ssr": "^0.15.14"
+              }
             }
           ]
         }
