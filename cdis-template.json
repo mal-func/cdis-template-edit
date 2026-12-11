@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "name": "cdis-engineering-template",
-  "description": "Standard CDIS full-stack engineering template with selectable React/Vue frontends and Express/FastAPI backends",
+  "description": "Modular CDIS full-stack template with selectable frontend/backend stacks and optional UI/validation libraries.",
   "language": [
     "javascript",
     "typescript",
@@ -126,5 +126,104 @@
       ".gitignore",
       ".github/workflows/cdis-generated.yml"
     ]
+  },
+  "libraries": {
+    "frontends": {
+      "react": {
+        "ui": {
+          "options": [
+            {
+              "id": "none",
+              "name": "No additional UI library (keep existing Tailwind/Radix setup)",
+              "default": true,
+              "dependencies": {}
+            },
+            {
+              "id": "mui",
+              "name": "Material UI (MUI)",
+              "default": false,
+              "dependencies": {
+                "@mui/material": "^7.3.1",
+                "@emotion/react": "^11.14.0",
+                "@emotion/styled": "^11.14.1"
+              }
+            },
+            {
+              "id": "antd",
+              "name": "Ant Design",
+              "default": false,
+              "dependencies": {
+                "antd": "^5.27.6"
+              }
+            }
+          ]
+        }
+      },
+      "vue": {
+        "ui": {
+          "options": [
+            {
+              "id": "none",
+              "name": "No additional UI library (keep existing styles)",
+              "default": true,
+              "dependencies": {}
+            },
+            {
+              "id": "primevue",
+              "name": "PrimeVue",
+              "default": false,
+              "dependencies": {
+                "primevue": "^4.3.5",
+                "@primevue/themes": "^4.3.5"
+              },
+              "setup": "primevue"
+            },
+            {
+              "id": "element-plus",
+              "name": "Element Plus",
+              "default": false,
+              "dependencies": {
+                "element-plus": "^2.9.3"
+              },
+              "setup": "element-plus"
+            }
+          ]
+        }
+      }
+    },
+    "backends": {
+      "express": {
+        "validation": {
+          "options": [
+            {
+              "id": "zod",
+              "name": "Zod (existing default)",
+              "default": true,
+              "dependencies": {}
+            },
+            {
+              "id": "joi",
+              "name": "Joi (additional validation helper; existing Zod schemas retained)",
+              "default": false,
+              "dependencies": {
+                "joi": "^18.0.1"
+              }
+            }
+          ]
+        }
+      },
+      "fastapi": {
+        "validation": {
+          "options": [
+            {
+              "id": "pydantic",
+              "name": "Pydantic (FastAPI native validation)",
+              "default": true,
+              "dependencies": {}
+            }
+          ]
+        }
+      }
+    }
   }
 }
