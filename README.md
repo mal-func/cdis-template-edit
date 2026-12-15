@@ -25,10 +25,18 @@ The manifest is the source of truth for technology IDs, defaults, component path
 
 The manifest declares optional libraries for each selected implementation. Defaults preserve the existing template.
 
-- React UI: keep Tailwind/Radix (default), or add Material UI, Chakra UI, Ant Design or Mantine. The CLI installs dependencies and configures the root provider for MUI, Chakra UI and Mantine.
-- Vue UI: keep the existing styles (default), or add PrimeVue, Element Plus, Vuetify, Quasar or Naive UI. The CLI registers PrimeVue, Element Plus and Vuetify; Quasar also receives its Vite plugin and Sass setup. Naive UI is available through component imports.
+- React UI: keep Tailwind/Radix (default), or add Material UI, Chakra UI, Ant Design or Mantine. The CLI installs dependencies and configures the root provider for MUI, Chakra UI and Mantine without adding a global CSS reset or Mantine stylesheet.
+- Vue UI: keep the existing styles (default), or add PrimeVue, Element Plus, Vuetify, Quasar or Naive UI. The CLI registers PrimeVue, Element Plus and Vuetify; Quasar also receives its Vite plugin setup. It does not import the libraries' global stylesheets by default. Naive UI is available through component imports.
 - Express validation: Zod (default) or Joi.
 - FastAPI validation: Pydantic, the native/default FastAPI validation system.
+
+### Visual consistency
+
+Selecting an optional UI library does not automatically replace or restyle the template's existing screens. The React and Vue applications continue to use the template's own components, CSS/Tailwind utilities and design tokens, so the generated project's appearance remains consistent with the default template.
+
+The selected library is made available through its dependencies and applicable runtime provider/plugin setup. Developers can choose to use its components in new or existing screens, but should adapt those components to the template's design tokens (colours, typography, spacing, borders and responsive behaviour). Avoid adding a library-wide CSS reset or global stylesheet unless an intentional visual change is desired. The CLI deliberately avoids importing global reset styles for the optional libraries during generation.
+
+The none option keeps the existing implementation without adding another UI library. Library selection alone must not change application routes, API integrations, state handling or other core behaviour.
 
 shadcn/ui and shadcn-vue are deliberately treated as a separate source-generation integration, not ordinary dependencies. They require generated component source, aliases and styling configuration.
 
