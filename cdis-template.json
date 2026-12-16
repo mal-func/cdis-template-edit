@@ -89,8 +89,8 @@
       {
         "id": "none",
         "name": "No user authentication",
-        "description": "Public app profile. Auth-dependent UI, routes, services, middleware and database features are pruned by the generator.",
-        "status": "available",
+        "description": "Public application profile. The CLI schema and generator support profile-specific file pruning, but this profile is not exposed until all frontend, backend, database and deployment auth dependencies have been removed and tested.",
+        "status": "planned",
         "category": "none",
         "frontendAdapters": {
           "react": "front-end/react/src",
