@@ -99,7 +99,7 @@ class MachineApiKey(Base):
     __tablename__ = "machine_api_keys"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
-    key_prefix: Mapped[str] = mapped_column("keyPrefix", String(24), unique=True, index=True)
+    key_prefix: Mapped[str] = mapped_column("keyPrefix", String(24), unique=True)
     secret_hash: Mapped[str] = mapped_column("secretHash", String(64))
     scopes: Mapped[list] = mapped_column(JSON)
     expires_at: Mapped[datetime | None] = mapped_column("expiresAt", DateTime, nullable=True)
