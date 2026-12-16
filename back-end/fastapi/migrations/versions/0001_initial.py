@@ -7,6 +7,8 @@ down_revision = None
 branch_labels = None
 depends_on = None
 def upgrade():
-    # Keep the original migration immutable in effect: newer models belong to newer revisions.\n    tables = [table for table in Base.metadata.sorted_tables if table.name != "machine_api_keys"]\n    Base.metadata.create_all(bind=op.get_bind(), tables=tables)
+    # Keep the original migration immutable in effect: newer models belong to newer revisions.
+    tables = [table for table in Base.metadata.sorted_tables if table.name != "machine_api_keys"]
+    Base.metadata.create_all(bind=op.get_bind(), tables=tables)
 def downgrade():
     Base.metadata.drop_all(bind=op.get_bind())
