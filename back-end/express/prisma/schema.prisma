@@ -90,6 +90,23 @@ model RolePermission {
 }
 
 /// A rotating refresh token. The raw token is never stored, only its hash.
+/// A machine credential. Only the SHA-256 digest is persisted; the raw key is shown once.
+model MachineApiKey {
+  id          String    @id @default(uuid())
+  name        String    @db.VarChar(100)
+  keyPrefix   String    @unique @db.VarChar(24)
+  secretHash  String    @db.Char(64)
+  scopes      Json
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([revokedAt, expiresAt])
+  @@map("machine_api_keys")
+}
+
+/// A rotating refresh token. The raw token is never stored, only its hash.
 model RefreshToken {
   id     String @id @default(uuid())
   userId String
