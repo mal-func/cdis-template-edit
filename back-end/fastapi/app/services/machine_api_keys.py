@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import hmac
 import secrets
+import re
 from uuid import uuid4
 
 from sqlalchemy import select, update
@@ -23,7 +24,6 @@ def _digest(value: str) -> str:
 
 def _normalize_scopes(scopes: list[str]) -> list[str]:
     normalized = sorted({scope.strip() for scope in scopes})
-    import re
     if not normalized or any(
         re.fullmatch(r"[a-z][a-z0-9:_-]{0,99}", scope) is None
         for scope in normalized
@@ -39,8 +39,11 @@ async def create_machine_api_key(
     if not clean_name or len(clean_name) > 100:
         raise ValueError("Machine API key name must be 1–100 characters.")
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if expires_at is not None and expires_at <= now:
-        raise ValueError("Expiry must be in the future.")
+    if expires_at is not None:
+        if expires_at.tzinfo is not None:
+            expires_at = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
+        if expires_at <= now:
+            raise ValueError("Expiry must be in the future.")
 
     raw_key = KEY_PREFIX + secrets.token_urlsafe(32)
     prefix = raw_key[:20]
