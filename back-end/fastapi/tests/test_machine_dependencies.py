@@ -48,3 +48,14 @@ async def test_machine_dependency_rejects_missing_scope(monkeypatch):
     with pytest.raises(HTTPException) as error:
         await require_machine_scope("reports:write")(request, MagicMock())
     assert error.value.status_code == 403
+
+
+def test_machine_rate_key_uses_hashed_prefix_not_raw_secret():
+    from hashlib import sha256
+    from app.limiting import machine_rate_key
+
+    request = MagicMock()
+    request.headers = {"authorization": "Bearer cdis_live_12345678901234567890-secret"}
+    key = machine_rate_key(request)
+    assert key == "machine:" + sha256(b"cdis_live_12345678901").hexdigest()
+    assert "secret" not in key
