@@ -124,3 +124,8 @@ Each strategy can become `available` only after adapter code, configuration, dat
 - [OAuth 2.0 Security Best Current Practice (RFC 9700)](https://www.rfc-editor.org/rfc/rfc9700)
 - [Web Authentication: An API for accessing Public Key Credentials](https://www.w3.org/TR/webauthn-3/)
 - [OASIS SAML 2.0 specifications](https://www.oasis-open.org/standard/saml/)
+
+
+## Provider implementation contract
+
+The detailed cross-framework acceptance criteria for human and machine authentication profiles are maintained in [authentication-provider-contract.md](./authentication-provider-contract.md). A provider must satisfy its security requirements and the generated-project verification matrix there before its manifest status can change to `available`.
