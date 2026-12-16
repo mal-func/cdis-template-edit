@@ -17,3 +17,15 @@ export const loginRateLimiter = rateLimit({
     return `${req.ip}:${email}`;
   },
 });
+
+/**
+ * Apply after requireMachineScope so each authenticated workload receives
+ * its own burst budget instead of sharing one IP-based bucket.
+ */
+export const machineApiKeyRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.machinePrincipal?.id ?? req.ip,
+});
