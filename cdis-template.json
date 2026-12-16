@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "name": "cdis-engineering-template",
-  "description": "Standard CDIS full-stack engineering template with selectable React/Vue frontends and Express/FastAPI backends",
+  "description": "Modular CDIS full-stack template with selectable frontend/backend stacks and optional UI/validation libraries.",
   "language": [
     "javascript",
     "typescript",
@@ -126,5 +126,155 @@
       ".gitignore",
       ".github/workflows/cdis-generated.yml"
     ]
+  },
+  "libraries": {
+    "frontends": {
+      "react": {
+        "ui": {
+          "options": [
+            {
+              "id": "none",
+              "name": "No additional UI library (keep existing Tailwind/Radix setup)",
+              "default": true,
+              "dependencies": {}
+            },
+            {
+              "id": "mui",
+              "name": "Material UI (MUI)",
+              "default": false,
+              "dependencies": {
+                "@mui/material": "^7.3.1",
+                "@emotion/react": "^11.14.0",
+                "@emotion/styled": "^11.14.1"
+              },
+              "setup": "mui"
+            },
+            {
+              "id": "antd",
+              "name": "Ant Design",
+              "default": false,
+              "dependencies": {
+                "antd": "^5.27.6"
+              }
+            },
+            {
+              "id": "chakra",
+              "name": "Chakra UI",
+              "default": false,
+              "dependencies": {
+                "@chakra-ui/react": "^3.0.0",
+                "@emotion/react": "^11.14.0"
+              },
+              "setup": "chakra"
+            },
+            {
+              "id": "mantine",
+              "name": "Mantine",
+              "default": false,
+              "dependencies": {
+                "@mantine/core": "^8.0.0",
+                "@mantine/hooks": "^8.0.0"
+              },
+              "setup": "mantine"
+            }
+          ]
+        }
+      },
+      "vue": {
+        "ui": {
+          "options": [
+            {
+              "id": "none",
+              "name": "No additional UI library (keep existing styles)",
+              "default": true,
+              "dependencies": {}
+            },
+            {
+              "id": "primevue",
+              "name": "PrimeVue",
+              "default": false,
+              "dependencies": {
+                "primevue": "^4.3.5",
+                "@primevue/themes": "^4.3.5"
+              },
+              "setup": "primevue"
+            },
+            {
+              "id": "element-plus",
+              "name": "Element Plus",
+              "default": false,
+              "dependencies": {
+                "element-plus": "^2.9.3"
+              },
+              "setup": "element-plus"
+            },
+            {
+              "id": "vuetify",
+              "name": "Vuetify",
+              "default": false,
+              "dependencies": {
+                "vuetify": "^3.10.0"
+              },
+              "setup": "vuetify"
+            },
+            {
+              "id": "quasar",
+              "name": "Quasar",
+              "default": false,
+              "dependencies": {
+                "quasar": "^2.20.0"
+              },
+              "devDependencies": {
+                "@quasar/vite-plugin": "^2.0.0",
+                "sass-embedded": "^1.93.2"
+              },
+              "setup": "quasar"
+            },
+            {
+              "id": "naive-ui",
+              "name": "Naive UI",
+              "default": false,
+              "dependencies": {
+                "naive-ui": "^2.42.0"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "backends": {
+      "express": {
+        "validation": {
+          "options": [
+            {
+              "id": "zod",
+              "name": "Zod (existing default)",
+              "default": true,
+              "dependencies": {}
+            },
+            {
+              "id": "joi",
+              "name": "Joi",
+              "default": false,
+              "dependencies": {
+                "joi": "^18.0.1"
+              }
+            }
+          ]
+        }
+      },
+      "fastapi": {
+        "validation": {
+          "options": [
+            {
+              "id": "pydantic",
+              "name": "Pydantic (FastAPI native validation)",
+              "default": true,
+              "dependencies": {}
+            }
+          ]
+        }
+      }
+    }
   }
 }

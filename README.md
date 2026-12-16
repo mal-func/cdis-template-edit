@@ -1,6 +1,6 @@
 # CDIS Engineering Template
 
-The canonical, manifest-driven full-stack template used by the [CDIS CLI](https://github.com/mal-func/package-manager). It provides selectable frontend and backend implementations; it is not limited to the original React + Express stack.
+The manifest-driven full-stack template used by the [CDIS CLI](https://github.com/mal-func/package-manager). It provides selectable frontend and backend implementations.
 
 ## Supported implementations
 
@@ -19,6 +19,42 @@ The root manifest, **cdis-template.json**, declares all four frontend/backend co
 | Vue | FastAPI | Supported |
 
 The manifest is the source of truth for technology IDs, defaults, component paths, compatibility and developer-tooling choices. React and Express are the defaults.
+
+
+## Optional frontend and backend libraries
+
+The manifest declares optional libraries for each selected implementation. Defaults preserve the existing template.
+
+- React UI: keep Tailwind/Radix (default), or add Material UI, Chakra UI, Ant Design or Mantine. The CLI installs dependencies and configures the root provider for MUI, Chakra UI and Mantine without adding a global CSS reset or Mantine stylesheet.
+- Vue UI: keep the existing styles (default), or add PrimeVue, Element Plus, Vuetify, Quasar or Naive UI. The CLI registers PrimeVue, Element Plus and Vuetify; Quasar also receives its Vite plugin setup. It does not import the libraries' global stylesheets by default. Naive UI is available through component imports.
+- Express validation: Zod (default) or Joi.
+- FastAPI validation: Pydantic, the native/default FastAPI validation system.
+
+### Visual consistency
+
+Selecting an optional UI library does not automatically replace or restyle the template's existing screens. The React and Vue applications continue to use the template's own components, CSS/Tailwind utilities and design tokens, so the generated project's appearance remains consistent with the default template.
+
+The selected library is made available through its dependencies and applicable runtime provider/plugin setup. Developers can choose to use its components in new or existing screens, but should adapt those components to the template's design tokens (colours, typography, spacing, borders and responsive behaviour). Avoid adding a library-wide CSS reset or global stylesheet unless an intentional visual change is desired. The CLI deliberately avoids importing global reset styles for the optional libraries during generation.
+
+The none option keeps the existing implementation without adding another UI library. Library selection alone must not change application routes, API integrations, state handling or other core behaviour.
+
+shadcn/ui and shadcn-vue are deliberately treated as a separate source-generation integration, not ordinary dependencies. They require generated component source, aliases and styling configuration.
+
+Examples:
+
+```bash
+cdis create my-app --frontend react --backend express --frontend-ui chakra
+cdis create my-app --frontend react --backend express --frontend-ui mantine
+cdis create my-app --frontend vue --backend fastapi --frontend-ui vuetify
+cdis create my-app --frontend vue --backend fastapi --frontend-ui quasar
+cdis create my-app --frontend vue --backend fastapi --frontend-ui naive-ui
+```
+
+Library IDs and dependency versions are declared in `cdis-template.json`; the CLI applies selected dependencies and provider/plugin configuration, then regenerates affected npm lockfiles. The existing defaults do not alter generated projects.
+
+### Generated-project validation
+
+The CLI's generated-library workflow generates all nine non-default frontend library configurations, installs their dependencies and builds the generated frontend. It also compiles and runs the generated Express unit suite with both Zod and Joi. This verifies dependency resolution, framework configuration, component import compatibility and backend type/test compatibility; it is not a substitute for manually checking visual styling in a browser.
 
 ## Repository layout
 
@@ -78,14 +114,6 @@ The repository workflows validate the implementations at different levels:
 
 The main CI publish job builds and pushes GHCR images for React, Vue, Express and FastAPI, tagged with the commit SHA and the moving main tag. Production Compose overlays select the Vue and FastAPI images when those implementations are chosen. A workflow being present does not mean a production server or self-hosted deployment runner is configured; see the deployment guide for those prerequisites.
 
-## Production and standalone exports
-
-This is the canonical modular template. **scripts/export-to-repos.sh** is a separate one-way compatibility export for the older standalone React frontend, Express backend and deployment repositories. It does not export Vue or FastAPI and is not used by the CDIS CLI to generate projects.
-
 ## Using the template with the CLI
 
 The CLI defaults to **mal-func/cdis-template-edit** on the **main** branch. It reads this repository's manifest and downloads only the selected frontend, selected backend, shared components and explicitly included files. See the [CLI README](https://github.com/mal-func/package-manager#readme) for generation commands, branch/tag selection and configuration.
-
-## Documentation scope
-
-The implementation READMEs describe their respective stacks. Some deeper documents under **docs/development/** and **docs/standards/** were originally written around the React + Express implementation; check their paths and stack assumptions before applying them to Vue or FastAPI.

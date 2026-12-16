@@ -12,6 +12,16 @@ The alternative CDIS frontend implementation: Vue 3, TypeScript and Vite. It fol
 - ECharts for charts and graphs
 - Leaflet for maps
 
+## Optional UI library integrations
+
+The CDIS CLI can generate this frontend with its existing styling (the default) or with PrimeVue, Element Plus, Vuetify, Quasar or Naive UI. For example:
+
+~~~bash
+cdis create my-app --frontend vue --backend fastapi --frontend-ui primevue
+~~~
+
+The CLI installs the selected dependencies and configures the applicable Vue plugin or Vite integration. Naive UI components can be imported directly. Existing CDIS pages and design tokens are not automatically replaced. The CLI avoids importing global library stylesheets and CSS resets; some libraries require an explicit stylesheet/theme import before their components have their intended appearance. Add that styling deliberately and check for unintended effects on existing CDIS screens.
+
 ## Requirements and local development
 
 - Node.js 22 or newer

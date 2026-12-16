@@ -196,7 +196,3 @@ Before enabling it:
 4. Set DEPLOY_ENABLED=true in repository Actions variables.
 
 The workflow supports stack selection through DEPLOY_FRONTEND_STACK and DEPLOY_BACKEND_STACK repository variables, with React and Express as defaults. Manual dispatch also provides frontend/backend stack choices.
-
-## Legacy standalone exports
-
-The root **scripts/export-to-repos.sh** script exports only the React frontend, Express backend and deployment directory to the older standalone repositories. It does not export Vue or FastAPI. The canonical CLI generator uses this modular template repository directly; these exports are a separate compatibility workflow.
