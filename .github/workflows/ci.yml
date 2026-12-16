@@ -257,12 +257,6 @@ jobs:
         working-directory: deployment
         run: npm audit --audit-level=high
 
-  # Publishes both images only after every gate above has passed, and
-  # only for main — so a published image is always one that was tested.
-  # Image names derive from this repository, so a clone of this template
-  # publishes to its *own* ghcr.io/<owner>/<repo>-{backend,frontend}
-  # with no edits. Tagged by commit SHA (what deploy.sh pins) plus
-  # `main` as a moving convenience tag — production never deploys it.
   validate-additional-stacks:
     name: Validate Vue and FastAPI implementations
     runs-on: ubuntu-latest
