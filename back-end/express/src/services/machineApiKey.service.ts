@@ -68,6 +68,17 @@ export async function verifyMachineApiKey(rawKey: string): Promise<MachinePrinci
   return { id: record.id, name: record.name, scopes: record.scopes as string[] };
 }
 
+/** Lists metadata only; hashes and raw credentials are never returned. */
+export async function listMachineApiKeys() {
+  return prisma.machineApiKey.findMany({
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true, name: true, keyPrefix: true, scopes: true,
+      expiresAt: true, revokedAt: true, lastUsedAt: true, createdAt: true,
+    },
+  });
+}
+
 export async function revokeMachineApiKey(id: string): Promise<void> {
   await prisma.machineApiKey.updateMany({
     where: { id, revokedAt: null },
