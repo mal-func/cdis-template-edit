@@ -18,10 +18,10 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("machine API key lifecycle", () => {
   it("returns a high-entropy secret once and persists only its digest", async () => {
-    vi.mocked(prisma.machineApiKey.create).mockImplementation(async (args: never) => {
-      const data = (args as { data: Record<string, unknown> }).data;
-      return { id: "key-1", name: data.name, keyPrefix: data.keyPrefix, scopes: data.scopes, expiresAt: null } as never;
-    });
+    vi.mocked(prisma.machineApiKey.create).mockResolvedValue({
+      id: "key-1", name: "billing integration", keyPrefix: "cdis_live_prefix",
+      scopes: ["billing:read"], expiresAt: null,
+    } as never);
 
     const created = await createMachineApiKey({ name: "billing integration", scopes: ["billing:read"] });
     const persisted = vi.mocked(prisma.machineApiKey.create).mock.calls[0]![0].data;
