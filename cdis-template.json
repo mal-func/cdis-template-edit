@@ -1,130 +1,150 @@
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.1",
   "name": "cdis-engineering-template",
-  "description": "Standard CDIS full-stack engineering template with selectable React/Vue frontends and Express/FastAPI backends",
-  "language": [
-    "javascript",
-    "typescript",
-    "python"
-  ],
-  "components": [
-    "front-end",
-    "back-end",
-    "deployment",
-    "docs"
-  ],
+  "description": "Standard CDIS full-stack engineering template with selectable React/Vue frontends, Express/FastAPI backends and authentication components",
+  "language": ["javascript", "typescript", "python"],
+  "components": ["front-end", "back-end", "deployment", "docs"],
   "frontends": [
-    {
-      "id": "react",
-      "path": "front-end/react",
-      "default": true
-    },
-    {
-      "id": "vue",
-      "path": "front-end/vue",
-      "default": false
-    }
+    { "id": "react", "path": "front-end/react", "default": true },
+    { "id": "vue", "path": "front-end/vue", "default": false }
   ],
   "backends": [
-    {
-      "id": "express",
-      "path": "back-end/express",
-      "default": true
-    },
-    {
-      "id": "fastapi",
-      "path": "back-end/fastapi",
-      "default": false
-    }
+    { "id": "express", "path": "back-end/express", "default": true },
+    { "id": "fastapi", "path": "back-end/fastapi", "default": false }
   ],
   "compatibility": {
-    "react": [
-      "express",
-      "fastapi"
+    "react": ["express", "fastapi"],
+    "vue": ["express", "fastapi"]
+  },
+  "authentication": {
+    "selection": {
+      "required": true,
+      "default": "password-session",
+      "prompt": "Choose how users authenticate with this application"
+    },
+    "options": [
+      {
+        "id": "none",
+        "name": "No user authentication",
+        "description": "Generate a public application without login, registration, user sessions or auth route guards.",
+        "status": "planned",
+        "category": "none",
+        "frontendAdapters": [],
+        "backendAdapters": [],
+        "notes": "Generator must omit auth UI, routes, middleware, auth-only database objects, secrets and environment variables. Authorization requiring a user principal must not be left active."
+      },
+      {
+        "id": "password-session",
+        "name": "Email and password (CDIS secure session)",
+        "description": "Local accounts with password hashing, cookie-based sessions, JWT access tokens, rotating opaque refresh tokens and CSRF protection.",
+        "status": "available",
+        "default": true,
+        "category": "first-party",
+        "frontendAdapters": {
+          "react": "front-end/react/src/auth",
+          "vue": "front-end/vue/src/auth"
+        },
+        "backendAdapters": {
+          "express": "back-end/express/src",
+          "fastapi": "back-end/fastapi/app"
+        },
+        "compatibility": {
+          "react": ["express", "fastapi"],
+          "vue": ["express", "fastapi"]
+        },
+        "configuration": [
+          "JWT_ACCESS_SECRET",
+          "JWT_ACCESS_EXPIRES_IN",
+          "REFRESH_TOKEN_EXPIRES_IN_DAYS",
+          "ALLOW_SELF_REGISTRATION"
+        ]
+      },
+      {
+        "id": "oidc",
+        "name": "OpenID Connect (Google, Microsoft, Auth0, Keycloak)",
+        "description": "Federated sign-in using OIDC Authorization Code flow with PKCE and a CDIS application session.",
+        "status": "planned",
+        "category": "federated",
+        "frontendAdapters": {},
+        "backendAdapters": {},
+        "providerExamples": ["Google", "Microsoft Entra ID", "Auth0", "Keycloak"],
+        "securityRequirements": ["state validation", "nonce validation", "issuer and audience validation", "signature and expiry validation", "PKCE", "safe redirect URI allowlist"]
+      },
+      {
+        "id": "saml",
+        "name": "SAML 2.0 enterprise SSO",
+        "description": "Enterprise federation for organizations whose identity provider requires SAML assertions.",
+        "status": "planned",
+        "category": "federated",
+        "frontendAdapters": {},
+        "backendAdapters": {},
+        "securityRequirements": ["signed assertion validation", "issuer and audience validation", "destination and recipient validation", "assertion expiry validation", "replay protection", "strict XML parser configuration"]
+      },
+      {
+        "id": "passkey",
+        "name": "Passkeys (WebAuthn / FIDO2)",
+        "description": "Passwordless or step-up authentication using platform authenticators or security keys.",
+        "status": "planned",
+        "category": "passwordless",
+        "frontendAdapters": {},
+        "backendAdapters": {},
+        "securityRequirements": ["challenge binding and single use", "origin and RP ID validation", "signature counter or backup-state policy", "credential lifecycle and recovery"]
+      },
+      {
+        "id": "email-otp",
+        "name": "Email one-time code / magic link",
+        "description": "Passwordless email verification with short-lived, single-use sign-in challenges.",
+        "status": "planned",
+        "category": "passwordless",
+        "frontendAdapters": {},
+        "backendAdapters": {},
+        "securityRequirements": ["cryptographically random challenge", "hashed challenge storage", "short expiry", "single-use enforcement", "rate limiting", "generic responses to prevent account enumeration"]
+      }
     ],
-    "vue": [
-      "express",
-      "fastapi"
+    "machineIdentity": [
+      {
+        "id": "api-key",
+        "name": "API keys",
+        "status": "planned",
+        "description": "Scoped, revocable credentials for machine clients and integrations; not a human sign-in method."
+      },
+      {
+        "id": "oauth2-client-credentials",
+        "name": "OAuth 2.0 client credentials",
+        "status": "planned",
+        "description": "Machine-to-machine access using a confidential client; not an interactive user login."
+      },
+      {
+        "id": "mtls",
+        "name": "Mutual TLS",
+        "status": "planned",
+        "description": "Certificate-based client authentication for trusted service-to-service connections."
+      }
     ]
   },
   "tooling": {
     "frontends": {
-      "react": {
-        "linting": {
-          "options": [
-            {
-              "id": "eslint",
-              "name": "ESLint",
-              "default": true
-            },
-            {
-              "id": "biome",
-              "name": "Biome",
-              "default": false
-            }
-          ]
-        }
-      },
-      "vue": {
-        "linting": {
-          "options": [
-            {
-              "id": "eslint",
-              "name": "ESLint",
-              "default": true
-            },
-            {
-              "id": "biome",
-              "name": "Biome (experimental Vue support)",
-              "default": false
-            }
-          ]
-        }
-      }
+      "react": { "linting": { "options": [
+        { "id": "eslint", "name": "ESLint", "default": true },
+        { "id": "biome", "name": "Biome", "default": false }
+      ] } },
+      "vue": { "linting": { "options": [
+        { "id": "eslint", "name": "ESLint", "default": true },
+        { "id": "biome", "name": "Biome (experimental Vue support)", "default": false }
+      ] } }
     },
     "backends": {
-      "express": {
-        "linting": {
-          "options": [
-            {
-              "id": "eslint",
-              "name": "ESLint",
-              "default": true
-            },
-            {
-              "id": "biome",
-              "name": "Biome",
-              "default": false
-            }
-          ]
-        }
-      },
-      "fastapi": {
-        "linting": {
-          "options": [
-            {
-              "id": "ruff",
-              "name": "Ruff",
-              "default": true
-            }
-          ]
-        }
-      }
+      "express": { "linting": { "options": [
+        { "id": "eslint", "name": "ESLint", "default": true },
+        { "id": "biome", "name": "Biome", "default": false }
+      ] } },
+      "fastapi": { "linting": { "options": [
+        { "id": "ruff", "name": "Ruff", "default": true }
+      ] } }
     }
   },
   "files": {
-    "exclude": [
-      ".git",
-      "node_modules",
-      "coverage",
-      ".env",
-      ".env.local",
-      ".venv",
-      "__pycache__"
-    ],
-    "include": [
-      ".gitignore",
-      ".github/workflows/cdis-generated.yml"
-    ]
+    "exclude": [".git", "node_modules", "coverage", ".env", ".env.local", ".venv", "__pycache__"],
+    "include": [".gitignore", ".github/workflows/cdis-generated.yml"]
   }
 }
