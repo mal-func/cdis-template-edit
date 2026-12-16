@@ -15,7 +15,7 @@ This guide is for contributors working on the canonical **mal-func/cdis-template
 └── cdis-template.json   Manifest consumed by the CDIS CLI
 ~~~
 
-The manifest is the source of truth for technology IDs, defaults, component paths, compatibility and tooling options. Before changing a stack, inspect the manifest and the generated-project workflow.
+The manifest is the source of truth for technology IDs, defaults, component paths, compatibility, developer tooling and optional library choices. Frontend UI libraries are installed and configured as optional integrations; they do not automatically replace existing screens. Express can use Zod or Joi; FastAPI uses native Pydantic validation. Before changing a stack or library option, inspect the manifest and the generated-project workflows.
 
 ## 2. Requirements
 
@@ -73,6 +73,8 @@ Run the checks for the implementation you changed:
 - Vue: npm run lint, npm test, npm run build.
 - Express: npm run lint, npm run build, npm test; run npm run test:all when the MySQL test database is prepared.
 - FastAPI: ruff check ., pytest and alembic upgrade head.
+- Generated optional UI libraries: use the CLI repository's generated-library workflow to install and build each supported library configuration with real library components imported into the generated app. Check visual styling separately in a browser because a successful build does not prove design consistency.
+- Generated Express validation: validate both Zod and Joi project generation, dependency installation, lint, TypeScript build and unit tests.
 - Integrated stack: run the shared Playwright suite against the relevant frontend/backend combination.
 
 The GitHub workflows provide additional validation. Read the workflow file itself to see exactly which combinations and checks are run for the commit under review.
