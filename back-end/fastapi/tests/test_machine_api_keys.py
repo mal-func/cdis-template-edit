@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -53,7 +53,7 @@ async def test_verify_rejects_unknown_or_expired_keys():
 
     record = MagicMock(
         revoked_at=None,
-        expires_at=datetime.utcnow() - timedelta(seconds=1),
+        expires_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1),
         secret_hash="0" * 64,
     )
     db.scalar = AsyncMock(return_value=record)
@@ -68,9 +68,10 @@ async def test_verify_uses_constant_time_digest_comparison_and_updates_last_used
     raw = "cdis_live_012345678901234567890123456789"
     from app.services.machine_api_keys import _digest
     record = MagicMock(
-        id="key-1", name="reports", scopes=["reports:read"],
+        id="key-1", scopes=["reports:read"],
         revoked_at=None, expires_at=None, secret_hash=_digest(raw),
     )
+    record.name = "reports"
     db.scalar = AsyncMock(return_value=record)
     db.commit = AsyncMock()
 
