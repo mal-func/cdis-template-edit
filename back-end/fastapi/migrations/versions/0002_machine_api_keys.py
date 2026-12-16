@@ -21,11 +21,9 @@ def upgrade():
         sa.Column("lastUsedAt", sa.DateTime(), nullable=True),
         sa.Column("createdAt", sa.DateTime(), server_default=sa.func.now(), nullable=False),
     )
-    op.create_index("ix_machine_api_keys_keyPrefix", "machine_api_keys", ["keyPrefix"], unique=True)
     op.create_index("ix_machine_api_keys_revokedAt", "machine_api_keys", ["revokedAt"])
 
 
 def downgrade():
     op.drop_index("ix_machine_api_keys_revokedAt", table_name="machine_api_keys")
-    op.drop_index("ix_machine_api_keys_keyPrefix", table_name="machine_api_keys")
     op.drop_table("machine_api_keys")
