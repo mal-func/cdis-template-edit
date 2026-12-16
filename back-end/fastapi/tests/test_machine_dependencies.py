@@ -1,0 +1,50 @@
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from fastapi import HTTPException
+
+from app.dependencies_machine import require_machine_scope
+
+
+@pytest.mark.asyncio
+async def test_machine_dependency_requires_bearer_header_not_browser_cookie():
+    request = MagicMock()
+    request.headers = {}
+    request.cookies = {"access_token": "human-session-token"}
+    guard = require_machine_scope("reports:read")
+
+    with pytest.raises(HTTPException) as error:
+        await guard(request, MagicMock())
+    assert error.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_machine_dependency_checks_scope_and_returns_machine_principal(monkeypatch):
+    import app.dependencies_machine as dependencies
+
+    verify = AsyncMock(return_value={
+        "id": "key-1", "name": "reports", "scopes": ["reports:read"]
+    })
+    monkeypatch.setattr(dependencies, "verify_machine_api_key", verify)
+    request = MagicMock()
+    request.headers = {"authorization": "Bearer cdis_live_secret"}
+
+    result = await require_machine_scope("reports:read")(request, MagicMock())
+    assert result["id"] == "key-1"
+    verify.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_machine_dependency_rejects_missing_scope(monkeypatch):
+    import app.dependencies_machine as dependencies
+
+    monkeypatch.setattr(
+        dependencies, "verify_machine_api_key",
+        AsyncMock(return_value={"id": "key-1", "name": "reports", "scopes": ["reports:read"]}),
+    )
+    request = MagicMock()
+    request.headers = {"authorization": "Bearer cdis_live_secret"}
+
+    with pytest.raises(HTTPException) as error:
+        await require_machine_scope("reports:write")(request, MagicMock())
+    assert error.value.status_code == 403
