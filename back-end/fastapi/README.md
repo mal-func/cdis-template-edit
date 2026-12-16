@@ -5,7 +5,7 @@ The alternative CDIS backend implementation: Python 3.12+, FastAPI, SQLAlchemy a
 ## Stack
 
 - Python 3.12+
-- FastAPI and Pydantic Settings
+- FastAPI and Pydantic Settings; Pydantic is FastAPI's native request-validation system and is not an optional third-party validator choice
 - SQLAlchemy 2 async ORM with MySQL through asyncmy
 - Alembic migrations
 - JWT access tokens, bcrypt password hashes and SHA-256-hashed opaque refresh tokens
