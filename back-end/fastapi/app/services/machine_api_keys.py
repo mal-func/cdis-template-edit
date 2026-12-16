@@ -84,7 +84,8 @@ async def list_machine_api_keys(db: AsyncSession) -> list[dict]:
         {
             "id": row.id, "name": row.name, "keyPrefix": row.key_prefix,
             "scopes": row.scopes, "expiresAt": row.expires_at.isoformat() if row.expires_at else None,
-            "revokedAt": row.revoked_at.isoformat() if row.revoked_at else None,\n            "lastUsedAt": row.last_used_at.isoformat() if row.last_used_at else None,
+            "revokedAt": row.revoked_at.isoformat() if row.revoked_at else None,
+            "lastUsedAt": row.last_used_at.isoformat() if row.last_used_at else None,
             "createdAt": row.created_at.isoformat() if row.created_at else None,
         }
         for row in rows
