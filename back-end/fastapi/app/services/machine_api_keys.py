@@ -76,6 +76,21 @@ async def verify_machine_api_key(db: AsyncSession, raw_key: str) -> dict | None:
     return {"id": record.id, "name": record.name, "scopes": record.scopes}
 
 
+async def list_machine_api_keys(db: AsyncSession) -> list[dict]:
+    rows = await db.scalars(
+        select(MachineApiKey).order_by(MachineApiKey.created_at.desc())
+    )
+    return [
+        {
+            "id": row.id, "name": row.name, "keyPrefix": row.key_prefix,
+            "scopes": row.scopes, "expiresAt": row.expires_at,
+            "revokedAt": row.revoked_at, "lastUsedAt": row.last_used_at,
+            "createdAt": row.created_at,
+        }
+        for row in rows
+    ]
+
+
 async def revoke_machine_api_key(db: AsyncSession, key_id: str) -> None:
     await db.execute(
         update(MachineApiKey)
