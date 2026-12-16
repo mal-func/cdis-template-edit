@@ -9,7 +9,7 @@ from slowapi.errors import RateLimitExceeded
 from app.config import settings
 from app.database import engine
 from app.limiting import limiter
-from app.routers import auth, demo, health, roles, users
+from app.routers import auth, demo, health, machine_keys, roles, users
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     yield
@@ -57,6 +57,7 @@ async def unhandled_error(_request: Request, _exc: Exception):
     return JSONResponse(status_code=500, content={"success": False, "error": {"code": "INTERNAL_ERROR", "message": "Something went wrong. Please try again later."}})
 app.include_router(health.router)
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(machine_keys.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(roles.router, prefix="/api/v1")
 app.include_router(demo.router, prefix="/api/v1")
