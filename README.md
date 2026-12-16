@@ -1,6 +1,6 @@
 # CDIS Engineering Template
 
-The canonical, manifest-driven full-stack template used by the [CDIS CLI](https://github.com/mal-func/package-manager). It provides selectable frontend and backend implementations; it is not limited to the original React + Express stack.
+The manifest-driven full-stack template used by the [CDIS CLI](https://github.com/mal-func/package-manager). It provides selectable frontend and backend implementations.
 
 ## Supported implementations
 
@@ -54,7 +54,7 @@ Library IDs and dependency versions are declared in `cdis-template.json`; the CL
 
 ### Generated-project validation
 
-The CLI feature branch's generated-library workflow generates all nine non-default frontend library configurations, installs their dependencies and builds the generated frontend. It also compiles and runs the generated Express unit suite with both Zod and Joi. This verifies dependency resolution, framework configuration, component import compatibility and backend type/test compatibility; it is not a substitute for manually checking visual styling in a browser.
+The CLI's generated-library workflow generates all nine non-default frontend library configurations, installs their dependencies and builds the generated frontend. It also compiles and runs the generated Express unit suite with both Zod and Joi. This verifies dependency resolution, framework configuration, component import compatibility and backend type/test compatibility; it is not a substitute for manually checking visual styling in a browser.
 
 ## Repository layout
 
@@ -114,14 +114,6 @@ The repository workflows validate the implementations at different levels:
 
 The main CI publish job builds and pushes GHCR images for React, Vue, Express and FastAPI, tagged with the commit SHA and the moving main tag. Production Compose overlays select the Vue and FastAPI images when those implementations are chosen. A workflow being present does not mean a production server or self-hosted deployment runner is configured; see the deployment guide for those prerequisites.
 
-## Production and standalone exports
-
-This is the canonical modular template. **scripts/export-to-repos.sh** is a separate one-way compatibility export for the older standalone React frontend, Express backend and deployment repositories. It does not export Vue or FastAPI and is not used by the CDIS CLI to generate projects.
-
 ## Using the template with the CLI
 
 The CLI defaults to **mal-func/cdis-template-edit** on the **main** branch. It reads this repository's manifest and downloads only the selected frontend, selected backend, shared components and explicitly included files. See the [CLI README](https://github.com/mal-func/package-manager#readme) for generation commands, branch/tag selection and configuration.
-
-## Documentation scope
-
-The implementation READMEs describe their respective stacks. Some deeper documents under **docs/development/** and **docs/standards/** were originally written around the React + Express implementation; check their paths and stack assumptions before applying them to Vue or FastAPI.
