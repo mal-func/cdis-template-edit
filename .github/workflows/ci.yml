@@ -326,10 +326,47 @@ jobs:
     name: Template clean-install validation
     uses: ./.github/workflows/cdis-generated.yml
 
+  # Publish each supported image independently. Keeping these builds in a
+  # matrix lets GitHub run them concurrently instead of making three images
+  # wait behind the first build. A per-image timeout prevents a stalled
+  # BuildKit/QEMU/network operation from occupying a runner for hours.
   publish:
     needs: [ci, validate-additional-stacks, vue-integration-e2e, template-install-validation]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Publish ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - image: Express backend
+            context: back-end/express
+            cache_scope: backend
+            tag_suffixes: "backend backend-express"
+            build_args: ""
+          - image: React frontend
+            context: front-end/react
+            cache_scope: frontend
+            tag_suffixes: "frontend frontend-react"
+            build_args: |
+              VITE_APP_NAME=CDIS
+              VITE_APP_ENV=production
+              VITE_API_BASE_URL=/api/v1
+          - image: FastAPI backend
+            context: back-end/fastapi
+            cache_scope: backend-fastapi
+            tag_suffixes: "backend-fastapi"
+            build_args: ""
+          - image: Vue frontend
+            context: front-end/vue
+            cache_scope: frontend-vue
+            tag_suffixes: "frontend-vue"
+            build_args: |
+              VITE_APP_NAME=CDIS
+              VITE_APP_ENV=production
+              VITE_API_BASE_URL=/api/v1
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -337,17 +374,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Resolve image names
+      - name: Resolve image tags
         id: images
-        # GHCR requires lowercase; owner/repo names may not be.
+        shell: bash
         run: |
           base="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "backend=${base}-backend" >> "$GITHUB_OUTPUT"
-          echo "frontend=${base}-frontend" >> "$GITHUB_OUTPUT"
-          echo "backendExpress=${base}-backend-express" >> "$GITHUB_OUTPUT"
-          echo "frontendReact=${base}-frontend-react" >> "$GITHUB_OUTPUT"
-          echo "backendFastapi=${base}-backend-fastapi" >> "$GITHUB_OUTPUT"
-          echo "frontendVue=${base}-frontend-vue" >> "$GITHUB_OUTPUT"
+          {
+            echo "tags<<EOF"
+            for suffix in ${{ matrix.tag_suffixes }}; do
+              echo "${base}-${suffix}:${GITHUB_SHA}"
+              echo "${base}-${suffix}:main"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v4
         with:
@@ -355,84 +394,39 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # amd64 + arm64: the target server's CPU architecture isn't fixed
-      # (e.g. cloud ARM instances), so both ship as one multi-platform image.
+      # Keep both architectures: the deployment target may be amd64 or arm64.
       - uses: docker/setup-qemu-action@v4
 
       - uses: docker/setup-buildx-action@v4
 
-      - name: Build and push backend
+      - name: Build and push ${{ matrix.image }}
         uses: docker/build-push-action@v7
         with:
-          context: back-end/express
+          context: ${{ matrix.context }}
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ steps.images.outputs.backend }}:${{ github.sha }}
-            ${{ steps.images.outputs.backend }}:main
-            ${{ steps.images.outputs.backendExpress }}:${{ github.sha }}
-            ${{ steps.images.outputs.backendExpress }}:main
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,scope=backend,mode=max
+          build-args: ${{ matrix.build_args }}
+          tags: ${{ steps.images.outputs.tags }}
+          cache-from: type=gha,scope=${{ matrix.cache_scope }}
+          cache-to: type=gha,scope=${{ matrix.cache_scope }},mode=max
 
-      - name: Build and push frontend
-        uses: docker/build-push-action@v7
-        with:
-          context: front-end/react
-          push: true
-          platforms: linux/amd64,linux/arm64
-          # Real production values: the API is same-origin behind the
-          # reverse proxy, so a relative base URL works for any domain.
-          build-args: |
-            VITE_APP_NAME=CDIS
-            VITE_APP_ENV=production
-            VITE_API_BASE_URL=/api/v1
-          tags: |
-            ${{ steps.images.outputs.frontend }}:${{ github.sha }}
-            ${{ steps.images.outputs.frontend }}:main
-            ${{ steps.images.outputs.frontendReact }}:${{ github.sha }}
-            ${{ steps.images.outputs.frontendReact }}:main
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,scope=frontend,mode=max
-
-      - name: Build and push FastAPI backend
-        uses: docker/build-push-action@v7
-        with:
-          context: back-end/fastapi
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ steps.images.outputs.backendFastapi }}:${{ github.sha }}
-            ${{ steps.images.outputs.backendFastapi }}:main
-          cache-from: type=gha,scope=backend-fastapi
-          cache-to: type=gha,scope=backend-fastapi,mode=max
-
-      - name: Build and push Vue frontend
-        uses: docker/build-push-action@v7
-        with:
-          context: front-end/vue
-          push: true
-          platforms: linux/amd64,linux/arm64
-          build-args: |
-            VITE_APP_NAME=CDIS
-            VITE_APP_ENV=production
-            VITE_API_BASE_URL=/api/v1
-          tags: |
-            ${{ steps.images.outputs.frontendVue }}:${{ github.sha }}
-            ${{ steps.images.outputs.frontendVue }}:main
-          cache-from: type=gha,scope=frontend-vue
-          cache-to: type=gha,scope=frontend-vue,mode=max
-      - name: Summary
+  publish-summary:
+    needs: publish
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize published images
         run: |
+          base="ghcr.io/${GITHUB_REPOSITORY,,}"
           {
             echo "### Published images"
             echo ""
             echo "Set these in the server's compose/.env.production:"
             echo '```'
-            echo "BACKEND_IMAGE=${{ steps.images.outputs.backend }}"
-            echo "FRONTEND_IMAGE=${{ steps.images.outputs.frontend }}"
-            echo "BACKEND_IMAGE_FASTAPI=${{ steps.images.outputs.backendFastapi }}"
-            echo "FRONTEND_IMAGE_VUE=${{ steps.images.outputs.frontendVue }}"
+            echo "BACKEND_IMAGE=${base}-backend"
+            echo "FRONTEND_IMAGE=${base}-frontend"
+            echo "BACKEND_IMAGE_FASTAPI=${base}-backend-fastapi"
+            echo "FRONTEND_IMAGE_VUE=${base}-frontend-vue"
             echo '```'
-            echo "Deploy this commit: \`./scripts/deploy.sh ${{ github.sha }} ${{ github.sha }}\`"
+            echo "Deploy this commit: `./scripts/deploy.sh ${GITHUB_SHA} ${GITHUB_SHA}`"
           } >> "$GITHUB_STEP_SUMMARY"
