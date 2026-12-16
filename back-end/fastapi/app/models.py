@@ -94,3 +94,15 @@ class DemoTableRow(Base):
     dataset_id: Mapped[str] = mapped_column("datasetId", ForeignKey("demo_table_datasets.id", ondelete="CASCADE"), index=True)
     data: Mapped[dict] = mapped_column(JSON)
     sort_order: Mapped[int] = mapped_column("sortOrder", Integer, default=0)
+
+class MachineApiKey(Base):
+    __tablename__ = "machine_api_keys"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    key_prefix: Mapped[str] = mapped_column("keyPrefix", String(24), unique=True, index=True)
+    secret_hash: Mapped[str] = mapped_column("secretHash", String(64))
+    scopes: Mapped[list] = mapped_column(JSON)
+    expires_at: Mapped[datetime | None] = mapped_column("expiresAt", DateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column("revokedAt", DateTime, nullable=True, index=True)
+    last_used_at: Mapped[datetime | None] = mapped_column("lastUsedAt", DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column("createdAt", DateTime, server_default=func.now())
