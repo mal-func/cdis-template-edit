@@ -27,5 +27,5 @@ export const machineApiKeyRateLimiter = rateLimit({
   limit: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => req.machinePrincipal?.id ?? req.ip,
+  keyGenerator: (req) => req.machinePrincipal?.id ?? "missing-machine-principal",
 });
