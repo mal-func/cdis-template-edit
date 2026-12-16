@@ -42,6 +42,6 @@ machineApiKeyRouter.post(
 );
 
 machineApiKeyRouter.delete("/:id", ...manageKeys, requireCsrfToken, async (req, res) => {
-  await revokeMachineApiKey(req.params.id!);
+  await revokeMachineApiKey(String(req.params.id));
   sendSuccess(res, { message: "Machine API key revoked." });
 });
