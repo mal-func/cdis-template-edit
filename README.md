@@ -52,6 +52,10 @@ cdis create my-app --frontend vue --backend fastapi --frontend-ui naive-ui
 
 Library IDs and dependency versions are declared in `cdis-template.json`; the CLI applies selected dependencies and provider/plugin configuration, then regenerates affected npm lockfiles. The existing defaults do not alter generated projects.
 
+### Generated-project validation
+
+The CLI feature branch's generated-library workflow generates all nine non-default frontend library configurations, installs their dependencies and builds the generated frontend. It also compiles and runs the generated Express unit suite with both Zod and Joi. This verifies dependency resolution, framework configuration, component import compatibility and backend type/test compatibility; it is not a substitute for manually checking visual styling in a browser.
+
 ## Repository layout
 
 ~~~text
