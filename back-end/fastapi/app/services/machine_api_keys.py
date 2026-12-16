@@ -23,9 +23,9 @@ def _digest(value: str) -> str:
 
 def _normalize_scopes(scopes: list[str]) -> list[str]:
     normalized = sorted({scope.strip() for scope in scopes})
+    import re
     if not normalized or any(
-        not scope or len(scope) > 100 or not scope[0].islower()
-        or any(not (char.islower() or char.isdigit() or char in ":_-") for char in scope)
+        re.fullmatch(r"[a-z][a-z0-9:_-]{0,99}", scope) is None
         for scope in normalized
     ):
         raise ValueError("At least one valid machine API key scope is required.")
