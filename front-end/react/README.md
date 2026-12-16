@@ -12,6 +12,16 @@ The default CDIS frontend implementation: React 19, TypeScript and Vite. It is o
 - Tailwind CSS, Recharts and React-Leaflet
 - Vitest and React Testing Library
 
+## Optional UI library integrations
+
+The CDIS CLI can generate this frontend with its existing Tailwind/Radix UI (the default) or with Material UI, Chakra UI, Ant Design or Mantine. For example:
+
+~~~bash
+cdis create my-app --frontend react --backend express --frontend-ui mui
+~~~
+
+The CLI adds the selected dependency set and configures the root provider for MUI, Chakra UI and Mantine. Ant Design is used through component imports. Existing CDIS pages and design tokens are not automatically replaced, and the CLI does not add a global CSS reset or Mantine stylesheet. Developers adopting library components should deliberately align their theme, colours, typography, spacing and responsive styles with the CDIS design system.
+
 ## Requirements and setup
 
 - Node.js 22 or newer
