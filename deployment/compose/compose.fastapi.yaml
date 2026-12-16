@@ -1,5 +1,6 @@
 # Run with: docker compose -f compose.yaml -f compose.fastapi.yaml up -d
 # Selects the FastAPI backend while preserving the existing proxy/database wiring.
+# Local development/E2E override only: permit asyncmy to retrieve the MySQL RSA key over the trusted Docker network. Do not reuse this setting for untrusted or production database connections; configure TLS/server keys there.
 services:
   backend:
     build:
