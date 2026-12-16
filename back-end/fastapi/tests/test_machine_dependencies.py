@@ -57,5 +57,5 @@ def test_machine_rate_key_uses_hashed_prefix_not_raw_secret():
     request = MagicMock()
     request.headers = {"authorization": "Bearer cdis_live_12345678901234567890-secret"}
     key = machine_rate_key(request)
-    assert key == "machine:" + sha256(b"cdis_live_12345678901").hexdigest()
+    assert key == "machine:" + sha256(b"cdis_live_1234567890").hexdigest()
     assert "secret" not in key
