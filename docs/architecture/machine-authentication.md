@@ -18,10 +18,11 @@ Machine clients send `Authorization: Bearer cdis_live_...`. Do not send API keys
 
 ## Scope enforcement
 
-Use the backend-specific guard on each machine-facing route:
+Use the backend-specific guard on each machine-facing route and apply the per-key burst limiter:
 
 - Express: `requireMachineScope("reports:read")`
-- FastAPI: `Depends(require_machine_scope("reports:read"))`
+- Express: add `machineApiKeyRateLimiter` immediately after `requireMachineScope(...)` so the authenticated machine principal is available as the rate-limit key.
+- FastAPI: decorate the route with `@limiter.limit("60/minute", key_func=machine_rate_key)` and require `Depends(require_machine_scope("reports:read"))`.
 
 The guard requires every declared scope. A valid key without the required scope receives `403`; absent, malformed, unknown, expired or revoked keys receive `401`. The guard populates a machine principal, not a user principal. It does not attach human roles or permissions to a machine identity.
 
@@ -33,7 +34,7 @@ The current management endpoints use the existing human administrator permission
 - Use TLS for every request carrying a key.
 - Use narrow scopes and short expirations; revoke keys immediately after suspected disclosure.
 - Do not log Authorization headers or raw key material.
-- The current implementation has per-key expiry/revocation and last-used tracking, but per-key rate limiting, automated secret-manager integration and the full generated-project acceptance matrix remain outstanding.
+- The current implementation has per-key expiry/revocation, last-used tracking and a per-key burst-rate-limit helper. Automated secret-manager integration and the full generated-project acceptance matrix remain outstanding.
 
 ## Availability
 
