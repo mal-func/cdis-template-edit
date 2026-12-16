@@ -26,3 +26,27 @@ class SetUserRolesRequest(BaseModel):
         cleaned = [v.strip() for v in values]
         if any(not v for v in cleaned): raise ValueError("Role names can't be empty.")
         return list(dict.fromkeys(cleaned))
+
+from datetime import datetime
+
+class MachineApiKeyCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    scopes: list[str] = Field(min_length=1, max_length=50)
+    expires_at: datetime | None = Field(default=None, alias="expiresAt")
+
+    @field_validator("name")
+    @classmethod
+    def normalize_machine_key_name(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Machine API key name is required.")
+        return value
+
+    @field_validator("scopes")
+    @classmethod
+    def normalize_machine_key_scopes(cls, values):
+        import re
+        cleaned = sorted(set(value.strip() for value in values))
+        if any(not re.fullmatch(r"[a-z][a-z0-9:_-]{0,99}", value) for value in cleaned):
+            raise ValueError("Machine API key scopes must use lowercase scope identifiers.")
+        return cleaned
