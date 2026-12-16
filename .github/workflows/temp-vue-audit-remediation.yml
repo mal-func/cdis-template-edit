@@ -1,0 +1,44 @@
+name: Temporary Vue lockfile remediation
+
+on:
+  push:
+    branches: [feat/selectable-frontend-backend-libraries]
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lockfile:
+    if: github.event.head_commit.message == 'chore: trigger Vue dependency audit refresh'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: feat/selectable-frontend-backend-libraries
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front-end/vue/package-lock.json
+      - name: Use npm 11 for lockfile updates
+        run: npm install --global npm@11
+      - name: Install Vue dependencies
+        working-directory: front-end/vue
+        run: npm ci
+      - name: Apply non-breaking security updates
+        working-directory: front-end/vue
+        run: npm audit fix
+      - name: Confirm high and critical advisories are resolved
+        working-directory: front-end/vue
+        run: npm audit --audit-level=high
+      - name: Commit updated Vue dependency metadata
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add front-end/vue/package.json front-end/vue/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No Vue dependency metadata changes were required."
+            exit 0
+          fi
+          git commit -m "fix: refresh vulnerable Vue dependency versions"
+          git push origin HEAD:feat/selectable-frontend-backend-libraries
