@@ -92,3 +92,21 @@ async def test_revoke_sets_revocation_timestamp():
 
     db.execute.assert_awaited_once()
     db.commit.assert_awaited_once()
+
+@pytest.mark.asyncio
+async def test_verify_rejects_revoked_keys_and_incorrect_secrets():
+    db = MagicMock()
+    raw = "cdis_live_012345678901234567890123456789"
+    revoked = MagicMock(
+        revoked_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        expires_at=None,
+        secret_hash="0" * 64,
+    )
+    db.scalar = AsyncMock(return_value=revoked)
+    assert await verify_machine_api_key(db, raw) is None
+
+    invalid_digest = MagicMock(
+        revoked_at=None, expires_at=None, secret_hash="0" * 64,
+    )
+    db.scalar = AsyncMock(return_value=invalid_digest)
+    assert await verify_machine_api_key(db, raw) is None
