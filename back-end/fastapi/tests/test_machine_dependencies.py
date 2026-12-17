@@ -59,3 +59,39 @@ def test_machine_rate_key_uses_hashed_prefix_not_raw_secret():
     key = machine_rate_key(request)
     assert key == "machine:" + sha256(b"cdis_live_1234567890").hexdigest()
     assert "secret" not in key
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "authorization",
+    [None, "Basic abc", "Bearer", "Bearer "],
+)
+async def test_machine_dependency_rejects_missing_or_malformed_bearer(monkeypatch, authorization):
+    import app.dependencies_machine as dependencies
+
+    verify = AsyncMock()
+    monkeypatch.setattr(dependencies, "verify_machine_api_key", verify)
+    request = MagicMock()
+    request.headers = {} if authorization is None else {"authorization": authorization}
+    request.cookies = {"access_token": "human-session-token"}
+
+    with pytest.raises(HTTPException) as error:
+        await require_machine_scope("reports:read")(request, MagicMock())
+
+    assert error.value.status_code == 401
+    verify.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_machine_dependency_rejects_unknown_bearer_key(monkeypatch):
+    import app.dependencies_machine as dependencies
+
+    verify = AsyncMock(return_value=None)
+    monkeypatch.setattr(dependencies, "verify_machine_api_key", verify)
+    request = MagicMock()
+    request.headers = {"authorization": "Bearer cdis_live_unknown"}
+
+    with pytest.raises(HTTPException) as error:
+        await require_machine_scope("reports:read")(request, MagicMock())
+
+    assert error.value.status_code == 401
+    verify.assert_awaited_once()
