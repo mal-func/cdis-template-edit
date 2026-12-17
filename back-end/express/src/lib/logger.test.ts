@@ -64,4 +64,15 @@ describe("logger", () => {
     expect(getWritten()).not.toContain("raw-token-value");
     expect(getWritten()).toContain("test@example.com");
   });
+
+  it("redacts machine credentials carried in the Authorization header", async () => {
+    const { testLogger, getWritten } = await loggerWithCapturedOutput();
+
+    testLogger.info({
+      req: { headers: { authorization: "Bearer cdis_live_machine-secret" } },
+    }, "machine request");
+
+    expect(getWritten()).toContain("[REDACTED]");
+    expect(getWritten()).not.toContain("cdis_live_machine-secret");
+  });
 });
