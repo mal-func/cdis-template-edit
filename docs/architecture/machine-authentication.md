@@ -39,3 +39,8 @@ The current management endpoints use the existing human administrator permission
 ## Availability
 
 The manifest entry remains `planned`. These backend primitives and management routes are an implementation increment, not evidence that API keys are ready for selection across every generated project. The option must remain unavailable until the complete generated-project verification contract passes for both Express and FastAPI.
+
+
+## Default generated-project behavior
+
+Machine authentication is opt-in and separate from the human authentication choice. A normal `cdis create` run does not mount the API-key management routes or include the API-key middleware, services, tests, or migration. The template applies a default machine-identity generation profile that removes those optional pieces and rewrites the Express/FastAPI route registries accordingly. The API-key implementation remains in the template source for continued development, but it is not silently enabled in a newly generated application.
