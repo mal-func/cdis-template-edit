@@ -217,7 +217,29 @@
         "status": "planned",
         "description": "Certificate-based client authentication for trusted service-to-service connections."
       }
-    ]
+    ],
+    "machineIdentityDefaults": {
+      "generation": {
+        "excludePaths": [
+          "back-end/express/prisma/migrations/20261216090000_add_machine_api_keys/migration.sql",
+          "back-end/express/src/middlewares/requireMachineScope.ts",
+          "back-end/express/src/middlewares/requireMachineScope.test.ts",
+          "back-end/express/src/routes/machineApiKey.routes.ts",
+          "back-end/express/src/services/machineApiKey.service.ts",
+          "back-end/express/src/services/machineApiKey.service.test.ts",
+          "back-end/fastapi/app/dependencies_machine.py",
+          "back-end/fastapi/app/routers/machine_keys.py",
+          "back-end/fastapi/app/services/machine_api_keys.py",
+          "back-end/fastapi/alembic/versions/0002_machine_api_keys.py",
+          "back-end/fastapi/tests/test_machine_api_keys.py",
+          "back-end/fastapi/tests/test_machine_dependencies.py"
+        ],
+        "replacements": {
+          "back-end/express/src/routes/index.ts": "import { Router } from \"express\";\n\nimport { authRouter } from \"./auth.routes.js\";\nimport { demoRouter } from \"./demo.routes.js\";\nimport { roleRouter } from \"./role.routes.js\";\nimport { userRouter } from \"./user.routes.js\";\n\nexport const apiV1Router = Router();\napiV1Router.use(\"/auth\", authRouter);\napiV1Router.use(\"/users\", userRouter);\napiV1Router.use(\"/roles\", roleRouter);\napiV1Router.use(\"/demo\", demoRouter);\n",
+          "back-end/fastapi/app/main.py": "from contextlib import asynccontextmanager\nfrom fastapi import FastAPI, Request\nfrom fastapi.exceptions import RequestValidationError\nfrom starlette.exceptions import HTTPException as StarletteHTTPException\nfrom fastapi.middleware.cors import CORSMiddleware\nfrom fastapi.responses import JSONResponse\nfrom fastapi.middleware.gzip import GZipMiddleware\nfrom slowapi.errors import RateLimitExceeded\nfrom app.config import settings\nfrom app.database import engine\nfrom app.limiting import limiter\nfrom app.routers import auth, demo, health, roles, users\n@asynccontextmanager\nasync def lifespan(_app: FastAPI):\n    yield\n    await engine.dispose()\napp = FastAPI(title=\"CDIS API\", version=\"1.0.0\", lifespan=lifespan)\napp.state.limiter = limiter\n@app.exception_handler(RateLimitExceeded)\nasync def rate_limit_error(_request: Request, _exc: RateLimitExceeded):\n    return JSONResponse(status_code=429, content={\"success\": False, \"error\": {\"code\": \"RATE_LIMITED\", \"message\": \"Too many requests. Please try again later.\"}})\napp.add_middleware(GZipMiddleware, minimum_size=1000)\napp.add_middleware(CORSMiddleware, allow_origins=[settings.cors_origin], allow_credentials=True,\n    allow_methods=[\"GET\", \"POST\", \"PUT\", \"PATCH\", \"DELETE\", \"OPTIONS\"],\n    allow_headers=[\"Authorization\", \"Content-Type\", \"X-CSRF-Token\"])\n@app.middleware(\"http\")\nasync def security_headers(request: Request, call_next):\n    response = await call_next(request)\n    response.headers.setdefault(\"X-Content-Type-Options\", \"nosniff\")\n    response.headers.setdefault(\"X-Frame-Options\", \"SAMEORIGIN\")\n    response.headers.setdefault(\"Cross-Origin-Opener-Policy\", \"same-origin\")\n    response.headers.setdefault(\"Cross-Origin-Resource-Policy\", \"same-origin\")\n    response.headers.setdefault(\"Origin-Agent-Cluster\", \"?1\")\n    response.headers.setdefault(\"X-DNS-Prefetch-Control\", \"off\")\n    response.headers.setdefault(\"X-Download-Options\", \"noopen\")\n    response.headers.setdefault(\"X-Permitted-Cross-Domain-Policies\", \"none\")\n    response.headers.setdefault(\"X-XSS-Protection\", \"0\")\n    response.headers.setdefault(\"Referrer-Policy\", \"no-referrer\")\n    response.headers.setdefault(\"Permissions-Policy\", \"camera=(), microphone=(), geolocation=()\")\n    if settings.secure_cookies:\n        response.headers.setdefault(\"Strict-Transport-Security\", \"max-age=31536000; includeSubDomains\")\n    return response\n@app.exception_handler(StarletteHTTPException)\nasync def http_error(_request: Request, exc: StarletteHTTPException):\n    if isinstance(exc.detail, tuple) and len(exc.detail) == 2:\n        code, message = exc.detail\n    else:\n        code, message = (\"ROUTE_NOT_FOUND\", f\"No route found for {_request.method} {_request.url.path}\") if exc.status_code == 404 else (\"HTTP_ERROR\", str(exc.detail))\n    return JSONResponse(status_code=exc.status_code, content={\"success\": False, \"error\": {\"code\": code, \"message\": message}}, headers=exc.headers)\n@app.exception_handler(RequestValidationError)\nasync def validation_error(_request: Request, exc: RequestValidationError):\n    first = exc.errors()[0] if exc.errors() else {}\n    message = str(first.get(\"msg\", \"Invalid request.\"))\n    return JSONResponse(status_code=400, content={\"success\": False, \"error\": {\"code\": \"VALIDATION_ERROR\", \"message\": message}})\n@app.exception_handler(Exception)\nasync def unhandled_error(_request: Request, _exc: Exception):\n    return JSONResponse(status_code=500, content={\"success\": False, \"error\": {\"code\": \"INTERNAL_ERROR\", \"message\": \"Something went wrong. Please try again later.\"}})\napp.include_router(health.router)\napp.include_router(auth.router, prefix=\"/api/v1\")\napp.include_router(users.router, prefix=\"/api/v1\")\napp.include_router(roles.router, prefix=\"/api/v1\")\napp.include_router(demo.router, prefix=\"/api/v1\")\n"
+        }
+      }
+    }
   },
   "tooling": {
     "frontends": {
