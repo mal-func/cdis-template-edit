@@ -50,3 +50,12 @@ describe("requireMachineScope", () => {
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
   });
 });
+
+describe("requireMachineScope bearer parsing", () => {
+  it.each(["Basic abc", "Bearer", "Bearer "])("rejects malformed authorization header %s", async (authorization) => {
+    const next = vi.fn();
+    await requireMachineScope("reports:read")(request(authorization), response(), next);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 401 }));
+    expect(verifyMachineApiKey).not.toHaveBeenCalled();
+  });
+});
